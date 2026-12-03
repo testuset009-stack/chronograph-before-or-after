@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+/* set base fonts and dark studio tone */
+/* keeps tv and phone crisp on all screens */
+:root {
+--font-display: 'Fraunces', Georgia, serif;
+--font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+--font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+body {
+font-family: var(--font-sans);
+background-color: #08090E;
+color: #F8F6F0;
+margin: 0;
+overflow-x: hidden;
+}
+
+.font-display {
+font-family: var(--font-display);
+text-wrap: balance;
+}
+
+.font-mono-num {
+font-family: var(--font-mono);
+font-variant-numeric: tabular-nums;
+}
+
+/* spring shake when team misses corridor */
+/* short decay so screen stays readable */
+@keyframes chrono-shake {
+0% { transform: translate3d(0, 0, 0); }
+15% { transform: translate3d(-10px, 4px, 0); }
+30% { transform: translate3d(9px, -5px, 0); }
+45% { transform: translate3d(-7px, 3px, 0); }
+60% { transform: translate3d(5px, -2px, 0); }
+75% { transform: translate3d(-3px, 1px, 0); }
+100% { transform: translate3d(0, 0, 0); }
+}
+
+.animate-chrono-shake {
+animation: chrono-shake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* soft pulse for active target slot */
+/* draws audience gaze to chosen gap */
+@keyframes slot-pulse {
+0%, 100% {
+box-shadow: 0 0 0 0 rgba(230, 184, 92, 0.45);
+border-color: rgba(230, 184, 92, 0.95);
+}
+50% {
+box-shadow: 0 0 28px 4px rgba(230, 184, 92, 0.25);
+border-color: rgba(251, 217, 139, 1);
+}
+}
+
+.animate-slot-pulse {
+animation: slot-pulse 1.5s ease-in-out infinite;
+}
+
+/* card entrance spring feel */
+/* compositor only transform and opacity */
+@keyframes card-drop {
+0% {
+opacity: 0;
+transform: translate3d(0, -18px, 0) scale(0.94);
+}
+100% {
+opacity: 1;
+transform: translate3d(0, 0, 0) scale(1);
+}
+}
+
+.animate-card-drop {
+animation: card-drop 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* subtle win flash overlay */
+/* fades fast after hit confirmation */
+@keyframes flash-fade {
+0% { opacity: 0.48; }
+100% { opacity: 0; }
+}
+
+.animate-flash-fade {
+animation: flash-fade 0.75s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+.animate-chrono-shake,
+.animate-slot-pulse,
+.animate-card-drop,
+.animate-flash-fade {
+animation: none !important;
+transition: none !important;
+}
+}

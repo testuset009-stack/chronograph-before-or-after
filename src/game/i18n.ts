@@ -94,6 +94,14 @@ mysteryHint: string;
 errEmptyCard: string;
 errBadYear: string;
 errNoImportLines: string;
+timeOutTitle: string;
+enableSound: string;
+soundReady: string;
+fullscreen: string;
+exitFullscreen: string;
+waitingForHost: string;
+earlyAnswerHint: string;
+pauseShow: string;
 }
 
 export const DICT: Record<Lang, Dict> = {
@@ -188,7 +196,15 @@ anchorTag: 'Опорна дата',
 mysteryHint: 'Коли це сталося? Оберіть слот на стрічці часу',
 errEmptyCard: 'Введіть назву події',
 errBadYear: 'Введіть коректний рік (-3000..2100)',
-errNoImportLines: 'Не знайдено коректних рядків формату «Рік | Подія»'
+errNoImportLines: 'Не знайдено коректних рядків формату «Рік | Подія»',
+timeOutTitle: 'Час вийшов!',
+enableSound: 'Увімкнути звук',
+soundReady: 'Звук активовано',
+fullscreen: 'На весь екран',
+exitFullscreen: 'Вийти з повного екрана',
+waitingForHost: 'Керування грою — з пульта ведучого',
+earlyAnswerHint: 'Можна відповідати достроково до завершення таймера',
+pauseShow: 'Пауза шоу'
 },
 en: {
 gameTitle: 'Chronograph',
@@ -281,7 +297,15 @@ anchorTag: 'Anchor Date',
 mysteryHint: 'When did this happen? Pick a slot on the timeline',
 errEmptyCard: 'Please enter an event title',
 errBadYear: 'Enter a valid year (-3000..2100)',
-errNoImportLines: 'No valid "Year | Event" lines found'
+errNoImportLines: 'No valid "Year | Event" lines found',
+timeOutTitle: 'Time’s Up!',
+enableSound: 'Enable Sound',
+soundReady: 'Sound Active',
+fullscreen: 'Fullscreen',
+exitFullscreen: 'Exit Fullscreen',
+waitingForHost: 'Game is controlled from Host Phone',
+earlyAnswerHint: 'Team ready early? Pick a slot and reveal anytime',
+pauseShow: 'Pause Show'
 }
 };
 

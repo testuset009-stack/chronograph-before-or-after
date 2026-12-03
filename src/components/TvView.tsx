@@ -1,13 +1,10 @@
-// big screen tv broadcast view for chronograph
-// renders lobby live auto-zoom timeline and podium
+// passive big screen smart tv display for chronograph
+// zero gameplay controls except tv sound and fullscreen
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-Pause,
-Play,
-RotateCcw,
-Smartphone,
+Maximize2,
+Minimize2,
 Snowflake,
-SplitSquareHorizontal,
 Trophy,
 Volume2,
 VolumeX,
@@ -24,7 +21,7 @@ DICT,
 getCardFact,
 getCardTitle
 } from '../game/i18n';
-import { GameAction, GameState } from '../game/types';
+import { GameState } from '../game/types';
 import { chronoSound } from '../utils/sound';
 import { ChronoCanvas } from './ChronoCanvas';
 import { ChronoDialEmblem, PurpleFoxMark } from './FoxLogo';
@@ -32,21 +29,48 @@ import { Odometer } from './Odometer';
 
 interface TvViewProps {
 state: GameState;
-sendAction: (action: GameAction) => void;
 hostIpInfo: { ip: string; port: number } | null;
-onOpenRoute: (route: '/host' | '/studio') => void;
 compactMode?: boolean;
+}
+
+// toggle fullscreen with webkit fallback for smart tv
+// handles android tv browsers cleanly without crashing
+function toggleTvFullscreen(): void {
+const doc = document as Document & {
+webkitFullscreenElement?: Element | null;
+webkitExitFullscreen?: () => Promise<void> | void;
+};
+const el = document.documentElement as HTMLElement & {
+webkitRequestFullscreen?: () => Promise<void> | void;
+};
+const active =
+document.fullscreenElement || doc.webkitFullscreenElement;
+
+if (!active) {
+if (el.requestFullscreen) {
+el.requestFullscreen().catch(() => {});
+} else if (el.webkitRequestFullscreen) {
+el.webkitRequestFullscreen();
+}
+} else {
+if (document.exitFullscreen) {
+document.exitFullscreen().catch(() => {});
+} else if (doc.webkitExitFullscreen) {
+doc.webkitExitFullscreen();
+}
+}
 }
 
 export function TvView({
 state,
-sendAction,
 hostIpInfo,
-onOpenRoute,
 compactMode = false
 }: TvViewProps) {
 const t = DICT[state.settings.lang];
 const lastSoundRef = useRef(0);
+const [soundUnlocked, setSoundUnlocked] = useState(false);
+const [localMuted, setLocalMuted] = useState(false);
+const [isFullscreen, setIsFullscreen] = useState(false);
 const [flashKind, setFlashKind] = useState<
 'none' | 'win' | 'loss'
 >('none');
@@ -56,8 +80,7 @@ kind: 'none' | 'win' | 'jackpot' | 'loss';
 }>({ seq: 0, kind: 'none' });
 const [shakeKey, setShakeKey] = useState(0);
 
-// mirror game state machine onto body attribute
-// helps automated tests and clean state tracking
+// mirror game status onto body attribute for tests
 useEffect(() => {
 const mapped =
 state.status === 'LOBBY'
@@ -70,23 +93,37 @@ state.status === 'LOBBY'
 document.body.dataset.state = mapped;
 }, [state.status]);
 
-// support ?autostart=1 query param for fast launch
-// starts game immediately if still in lobby
+// track browser fullscreen changes for icon toggle
 useEffect(() => {
-if (compactMode) return;
-const params = new URLSearchParams(window.location.search);
-if (
-params.get('autostart') === '1' &&
-state.status === 'LOBBY'
-) {
-sendAction({ type: 'start_game' });
+function onFs(): void {
+const doc = document as Document & {
+webkitFullscreenElement?: Element | null;
+};
+setIsFullscreen(
+Boolean(
+document.fullscreenElement ||
+doc.webkitFullscreenElement
+)
+);
 }
-}, [compactMode, state.status, sendAction]);
+document.addEventListener('fullscreenchange', onFs);
+document.addEventListener('webkitfullscreenchange', onFs);
+return () => {
+document.removeEventListener('fullscreenchange', onFs);
+document.removeEventListener(
+'webkitfullscreenchange',
+onFs
+);
+};
+}, []);
 
-// sync mute flag and play server sound cues
-// triggers canvas fireworks or screen shake on outcome
+const effectiveMuted =
+localMuted || state.settings.soundMuted;
+
+// sync mute flag and play server sound cues on tv
+// triggers canvas fireworks or shake on outcome
 useEffect(() => {
-chronoSound.setMuted(state.settings.soundMuted);
+chronoSound.setMuted(effectiveMuted);
 if (
 state.soundSeq > lastSoundRef.current &&
 state.soundCue !== 'none'
@@ -101,9 +138,13 @@ state.soundCue === 'jackpot'
 setFlashKind('win');
 setBurstInfo((b) => ({
 seq: b.seq + 1,
-kind: state.soundCue === 'jackpot' ? 'jackpot' : 'win'
+kind:
+state.soundCue === 'jackpot' ? 'jackpot' : 'win'
 }));
-} else if (state.soundCue === 'loss') {
+} else if (
+state.soundCue === 'loss' ||
+state.soundCue === 'timeup'
+) {
 setFlashKind('loss');
 setShakeKey((k) => k + 1);
 setBurstInfo((b) => ({
@@ -112,11 +153,7 @@ kind: 'loss'
 }));
 }
 }
-}, [
-state.soundSeq,
-state.soundCue,
-state.settings.soundMuted
-]);
+}, [state.soundSeq, state.soundCue, effectiveMuted]);
 
 // clear quick screen flash after animation finishes
 useEffect(() => {
@@ -125,48 +162,23 @@ const id = setTimeout(() => setFlashKind('none'), 760);
 return () => clearTimeout(id);
 }, [flashKind]);
 
-// bind keyboard shortcuts on big tv screen
-// enter or space starts show esc pauses m mutes
-useEffect(() => {
-if (compactMode) return;
-function onKey(e: KeyboardEvent): void {
-const tag = (e.target as HTMLElement | null)?.tagName;
-if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-
-if (
-(e.key === 'Enter' || e.key === ' ') &&
-state.status === 'LOBBY'
-) {
-e.preventDefault();
+// unlock web audio on tv click for smart tv browsers
+function onToggleTvSound(): void {
 chronoSound.unlock();
-sendAction({ type: 'start_game' });
-} else if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
-if (state.status === 'PLAYING') {
-sendAction({ type: 'pause_game' });
-} else if (state.status === 'PAUSED') {
-sendAction({ type: 'resume_game' });
+if (!soundUnlocked) {
+setSoundUnlocked(true);
+setLocalMuted(false);
+chronoSound.setMuted(false);
+chronoSound.playSlot();
+return;
 }
-} else if (e.key === 'm' || e.key === 'M') {
-sendAction({
-type: 'update_settings',
-patch: { soundMuted: !state.settings.soundMuted }
-});
+setLocalMuted((m) => !m);
 }
-}
-window.addEventListener('keydown', onKey);
-return () => window.removeEventListener('keydown', onKey);
-}, [
-compactMode,
-state.status,
-state.settings.soundMuted,
-sendAction
-]);
 
 const activeTeam =
 state.teams[state.activeTeamIdx] || state.teams[0];
 
 // compute live corridor label for active or revealing slot
-// displays exact neighbor bounds and +-3 margin state
 const corridorText = useMemo(() => {
 const slotIdx =
 state.phase === 'REVEALING' && state.revealResult
@@ -199,7 +211,6 @@ t
 ]);
 
 // compute smooth auto-zoom scale and camera pan offset
-// zooms into selected slot so audience tracks placement
 const timelineTransform = useMemo(() => {
 const count = state.timeline.length;
 const baseScale =
@@ -218,7 +229,7 @@ state.phase === 'REVEALING' && state.revealResult
 ? state.revealResult.chosenSlot
 : state.selectedSlot;
 
-if (focusIdx === null || count === 0) {
+if (focusIdx === null || focusIdx < 0 || count === 0) {
 return {
 scale: baseScale,
 shiftPx: 0
@@ -288,8 +299,8 @@ flashKind === 'win'
 />
 )}
 
-{/* lobby title screen with horological centerpiece */}
-{/* clean negative space and single primary start cta */}
+{/* lobby screen: pure smart tv display */}
+{/* only sound unlock and fullscreen buttons allowed */}
 {state.status === 'LOBBY' && (
 <main className="relative z-10 flex flex-1 flex-col justify-between px-8 py-7 lg:px-14 lg:py-9">
 <div className="flex items-center justify-between">
@@ -306,44 +317,8 @@ flashKind === 'win'
 </div>
 </div>
 </div>
-
-<div className="flex items-center gap-2.5">
-<button
-type="button"
-onClick={() =>
-sendAction({
-type: 'update_settings',
-patch: {
-lang: state.settings.lang === 'uk' ? 'en' : 'uk'
-}
-})
-}
-className="min-h-[40px] rounded-lg border border-white/15 bg-[#12141F] px-3.5 text-xs font-semibold text-[#F8F6F0] transition-colors hover:border-[#E6B85C]"
->
-{state.settings.lang === 'uk' ? 'UK / EN' : 'EN / UK'}
-</button>
-<button
-type="button"
-tabIndex={-1}
-aria-label={
-state.settings.soundMuted ? t.soundOff : t.soundOn
-}
-onClick={(e) => {
-e.currentTarget.blur();
-chronoSound.unlock();
-sendAction({
-type: 'update_settings',
-patch: { soundMuted: !state.settings.soundMuted }
-});
-}}
-className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-[#12141F] text-[#E6B85C] transition-colors hover:border-[#E6B85C]"
->
-{state.settings.soundMuted ? (
-<VolumeX className="h-4 w-4" />
-) : (
-<Volume2 className="h-4 w-4" />
-)}
-</button>
+<div className="font-mono-num text-xs text-[#94A3B8]">
+{state.settings.lang.toUpperCase()}
 </div>
 </div>
 
@@ -366,39 +341,41 @@ className="flex h-10 w-10 items-center justify-center rounded-lg border border-w
 </h1>
 </div>
 
+{/* only two tv browser buttons: sound and fullscreen */}
 <div className="flex flex-wrap items-center gap-4 pt-1">
 <button
 type="button"
-data-start="true"
-onClick={() => {
-chronoSound.unlock();
-sendAction({ type: 'start_game' });
-}}
-className="min-h-[54px] cursor-pointer rounded-xl bg-[#E6B85C] px-8 py-3.5 text-base font-bold text-[#08090E] shadow-lg shadow-[#E6B85C]/20 transition-transform hover:bg-[#F1C974] active:scale-[0.98] whitespace-nowrap"
+data-testid="tv-sound-btn"
+onClick={onToggleTvSound}
+className={`inline-flex min-h-[54px] cursor-pointer items-center gap-2.5 rounded-xl px-6 py-3.5 text-sm font-bold transition-colors whitespace-nowrap ${
+soundUnlocked && !effectiveMuted
+? 'border border-emerald-400/50 bg-emerald-950/60 text-emerald-200'
+: 'bg-[#E6B85C] text-[#08090E] hover:bg-[#F1C974]'
+}`}
 >
-{t.startShow}
+{effectiveMuted ? (
+<VolumeX className="h-5 w-5" />
+) : (
+<Volume2 className="h-5 w-5" />
+)}
+{soundUnlocked && !effectiveMuted
+? t.soundReady
+: t.enableSound}
 </button>
 
-{!compactMode && (
-<>
 <button
 type="button"
-onClick={() => onOpenRoute('/host')}
-className="inline-flex min-h-[54px] cursor-pointer items-center gap-2.5 rounded-xl border border-white/15 bg-[#12141F] px-5 py-3 text-sm font-semibold text-[#F8F6F0] transition-colors hover:border-[#E6B85C] whitespace-nowrap"
+data-testid="tv-fullscreen-btn"
+onClick={toggleTvFullscreen}
+className="inline-flex min-h-[54px] cursor-pointer items-center gap-2.5 rounded-xl border border-white/20 bg-[#12141F] px-6 py-3.5 text-sm font-semibold text-[#F8F6F0] transition-colors hover:border-[#E6B85C] whitespace-nowrap"
 >
-<Smartphone className="h-4 w-4 text-[#E6B85C]" />
-{t.hostPanel}
-</button>
-<button
-type="button"
-onClick={() => onOpenRoute('/studio')}
-className="inline-flex min-h-[54px] cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-[#12141F]/80 px-5 py-3 text-sm font-medium text-[#C5C9DC] transition-colors hover:border-white/30 hover:text-white whitespace-nowrap"
->
-<SplitSquareHorizontal className="h-4 w-4 text-[#A855F7]" />
-{t.studioSplit}
-</button>
-</>
+{isFullscreen ? (
+<Minimize2 className="h-4 w-4 text-[#E6B85C]" />
+) : (
+<Maximize2 className="h-4 w-4 text-[#E6B85C]" />
 )}
+{isFullscreen ? t.exitFullscreen : t.fullscreen}
+</button>
 </div>
 
 <div className="border-t border-white/10 pt-5">
@@ -407,6 +384,9 @@ className="inline-flex min-h-[54px] cursor-pointer items-center gap-2 rounded-xl
 </div>
 <div className="mt-1 font-mono-num text-base font-semibold text-[#E6B85C]">
 {hostUrl}
+</div>
+<div className="mt-1.5 text-xs text-[#8087A2]">
+{t.waitingForHost}
 </div>
 </div>
 </div>
@@ -439,17 +419,15 @@ style={{ backgroundColor: tm.color }}
 </div>
 </section>
 
-<div className="text-center text-xs text-[#8087A2]">
-{t.controlsHint}
+<div className="text-center text-xs text-[#64748B]">
+{state.branding.brandName} · {t.waitingForHost}
 </div>
 </main>
 )}
 
-{/* active broadcast gameplay stage */}
-{/* unified perimeter hud and wide spring timeline */}
+{/* active broadcast stage: 100% passive audience view */}
 {state.status !== 'LOBBY' && (
 <div className="relative z-10 flex flex-1 flex-col justify-between px-5 py-4 lg:px-10 lg:py-5">
-{/* top perimeter scoreboard and controls strip */}
 <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-3.5">
 <div className="flex items-center gap-3 shrink-0">
 {state.branding.showPurpleFox && (
@@ -493,7 +471,6 @@ style={{ backgroundColor: tm.color }}
 </div>
 <div className="mt-0.5 flex items-center gap-2 font-mono-num text-[11px] text-[#94A3B8]">
 <span
-title={t.jokerMargin}
 className={
 tm.jokers.margin > 0
 ? 'text-[#E6B85C]'
@@ -504,7 +481,6 @@ tm.jokers.margin > 0
 </span>
 <span aria-hidden="true">/</span>
 <span
-title={t.jokerFreeze}
 className={
 tm.jokers.freeze > 0
 ? 'text-sky-300'
@@ -523,25 +499,19 @@ tm.jokers.freeze > 0
 })}
 </div>
 
-{/* compact mute and pause utility buttons */}
+{/* only local tv sound and fullscreen utility icons */}
 <div className="flex items-center gap-2 shrink-0">
 <button
 type="button"
 tabIndex={-1}
-aria-label={
-state.settings.soundMuted ? t.soundOff : t.soundOn
-}
+aria-label={effectiveMuted ? t.soundOff : t.soundOn}
 onClick={(e) => {
 e.currentTarget.blur();
-chronoSound.unlock();
-sendAction({
-type: 'update_settings',
-patch: { soundMuted: !state.settings.soundMuted }
-});
+onToggleTvSound();
 }}
-className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-[#12141F] text-[#E6B85C] hover:border-[#E6B85C]"
+className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-[#12141F]/80 text-[#E6B85C] hover:border-[#E6B85C]"
 >
-{state.settings.soundMuted ? (
+{effectiveMuted ? (
 <VolumeX className="h-4 w-4" />
 ) : (
 <Volume2 className="h-4 w-4" />
@@ -550,22 +520,19 @@ className="flex h-10 w-10 items-center justify-center rounded-lg border border-w
 <button
 type="button"
 tabIndex={-1}
-aria-label={t.paused}
+aria-label={
+isFullscreen ? t.exitFullscreen : t.fullscreen
+}
 onClick={(e) => {
 e.currentTarget.blur();
-sendAction({
-type:
-state.status === 'PAUSED'
-? 'resume_game'
-: 'pause_game'
-});
+toggleTvFullscreen();
 }}
-className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-[#12141F] text-[#F8F6F0] hover:border-[#E6B85C]"
+className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-[#12141F]/80 text-[#CBD5E1] hover:border-[#E6B85C]"
 >
-{state.status === 'PAUSED' ? (
-<Play className="h-4 w-4" />
+{isFullscreen ? (
+<Minimize2 className="h-4 w-4" />
 ) : (
-<Pause className="h-4 w-4" />
+<Maximize2 className="h-4 w-4" />
 )}
 </button>
 </div>
@@ -607,7 +574,6 @@ reached
 </div>
 </div>
 
-{/* countdown numeric readout and joker status */}
 <div className="flex items-center gap-3">
 {state.marginActive && (
 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FDE68A]">
@@ -639,7 +605,6 @@ state.timer <= 5
 </div>
 </div>
 
-{/* gpu-accelerated countdown bar using scaleX */}
 {state.settings.timerDuration > 0 && (
 <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
 <div
@@ -664,7 +629,6 @@ transform: `scaleX(${state.timerFrozen ? 1 : timerRatio})`
 <main className="my-auto flex flex-col items-center justify-center gap-6 py-4">
 {state.currentCard && (
 <div className="animate-card-drop flex w-full max-w-3xl flex-col items-center rounded-2xl border border-white/15 bg-[#12141F] px-7 py-5 text-center shadow-2xl">
-{/* target corridor banner during slot select or spin */}
 {corridorText &&
 (state.phase === 'PLACING' ||
 state.phase === 'REVEALING') && (
@@ -680,7 +644,6 @@ state.phase === 'REVEALING') && (
 </div>
 )}
 
-{/* event title and custom marker */}
 <div className="text-xs font-medium text-[#94A3B8]">
 {activeTeam.name}
 {state.currentCard.isCustom
@@ -694,7 +657,6 @@ className="font-display mt-1 text-2xl font-bold leading-snug text-[#F8F6F0] sm:t
 {getCardTitle(state.currentCard, state.settings.lang)}
 </h2>
 
-{/* placing state shows mystery year badge */}
 {state.phase === 'PLACING' && (
 <div className="mt-4 flex flex-col items-center gap-1.5">
 <div className="rounded-xl border-2 border-[#E6B85C]/65 bg-[#0A0C14] px-6 py-2 font-mono-num text-4xl font-extrabold tracking-widest text-[#E6B85C]">
@@ -706,7 +668,6 @@ className="font-display mt-1 text-2xl font-bold leading-snug text-[#F8F6F0] sm:t
 </div>
 )}
 
-{/* revealing state launches mechanical odometer */}
 {state.phase === 'REVEALING' && state.revealResult && (
 <div className="mt-4">
 <Odometer
@@ -718,7 +679,6 @@ outcome="spinning"
 </div>
 )}
 
-{/* win result banner with fact and safe progress */}
 {state.phase === 'RESULT_WIN' && state.revealResult && (
 <div className="mt-4 flex flex-col items-center gap-3">
 <Odometer
@@ -746,7 +706,6 @@ state.settings.lang
 </div>
 )}
 
-{/* loss result banner showing bank burned and fact */}
 {state.phase === 'RESULT_LOSS' && state.revealResult && (
 <div className="mt-4 flex flex-col items-center gap-3">
 <Odometer
@@ -755,8 +714,14 @@ targetYear={state.revealResult.card.year}
 spinning={false}
 outcome="loss"
 />
-<div className="text-lg font-bold text-red-400">
-{t.missTitle} · {t.bankBurned}
+<div
+data-testid="tv-loss-banner"
+className="text-lg font-bold text-red-400"
+>
+{state.revealResult.timedOut
+? t.timeOutTitle
+: t.missTitle}{' '}
+· {t.bankBurned}
 {state.revealResult.burnedPoints > 0
 ? ` (-${state.revealResult.burnedPoints})`
 : ''}
@@ -777,8 +742,7 @@ state.settings.lang
 </div>
 )}
 
-{/* living horizontal timeline axis with auto-zoom */}
-{/* neighboring cards spread apart smoothly on select */}
+{/* living horizontal timeline axis: passive visual only */}
 <div className="relative flex w-full items-center justify-center overflow-hidden py-6">
 <div
 aria-hidden="true"
@@ -806,23 +770,14 @@ return (
 key={`seg-${slotIdx}`}
 className="flex items-center gap-3"
 >
-{/* numbered insertion slot button on timeline */}
 {state.phase !== 'RESULT_WIN' &&
 state.phase !== 'RESULT_LOSS' && (
-<button
-type="button"
+<div
 data-testid={`tv-slot-${slotIdx + 1}`}
-onClick={() => {
-chronoSound.unlock();
-sendAction({
-type: 'select_slot',
-slot: slotIdx
-});
-}}
 className={`flex flex-col items-center justify-center rounded-xl border-2 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
 isSelected
 ? 'animate-slot-pulse h-36 w-36 border-[#E6B85C] bg-[#1C1F33] text-[#FDE68A]'
-: 'h-24 w-14 border-dashed border-white/25 bg-[#101320]/90 text-[#94A3B8] hover:border-[#E6B85C]/70 hover:text-white'
+: 'h-24 w-14 border-dashed border-white/25 bg-[#101320]/90 text-[#94A3B8]'
 }`}
 >
 <span className="font-mono-num text-xl font-extrabold">
@@ -833,10 +788,9 @@ isSelected
 {corridorText}
 </span>
 )}
-</button>
+</div>
 )}
 
-{/* revealed chronological card on the axis */}
 {cardAfter && (
 <article
 className={`flex h-40 w-44 shrink-0 flex-col justify-between rounded-2xl border p-4 shadow-xl transition-all duration-500 ${
@@ -873,7 +827,6 @@ state.settings.lang
 </div>
 </main>
 
-{/* subtle bottom streak & chain progress footer */}
 <footer className="flex items-center justify-between text-xs text-[#8087A2]">
 <div>
 {t.activeTurn}:{' '}
@@ -891,41 +844,21 @@ state.settings.lang
 </div>
 )}
 
-{/* pause modal overlay */}
+{/* passive pause overlay controlled from host phone */}
 {state.status === 'PAUSED' && (
 <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#08090E]/85 p-6">
-<div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#12141F] p-7 text-center shadow-2xl">
-<h2 className="font-display text-3xl font-bold text-[#F8F6F0]">
+<div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#12141F] p-8 text-center shadow-2xl">
+<h2 className="font-display text-4xl font-bold text-[#F8F6F0]">
 {t.paused}
 </h2>
-<div className="mt-6 flex flex-col gap-3">
-<button
-type="button"
-onClick={() => sendAction({ type: 'resume_game' })}
-className="min-h-[48px] rounded-xl bg-[#E6B85C] px-6 py-3 font-bold text-[#08090E] hover:bg-[#F1C974]"
->
-{t.resume}
-</button>
-<button
-type="button"
-onClick={() => sendAction({ type: 'start_game' })}
-className="min-h-[48px] rounded-xl border border-white/15 bg-[#191C2B] px-6 py-3 font-semibold text-[#F8F6F0] hover:border-[#E6B85C]"
->
-{t.restart}
-</button>
-<button
-type="button"
-onClick={() => sendAction({ type: 'reset_game' })}
-className="min-h-[44px] rounded-xl px-6 py-2.5 text-sm text-[#94A3B8] hover:text-white"
->
-{t.backToLobby}
-</button>
-</div>
+<p className="mt-3 text-sm text-[#94A3B8]">
+{t.waitingForHost}
+</p>
 </div>
 </div>
 )}
 
-{/* final podium and victory modal */}
+{/* passive final podium controlled from host phone */}
 {state.status === 'GAME_OVER' && (
 <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#08090E]/88 p-6">
 <div className="w-full max-w-lg rounded-2xl border border-[#E6B85C]/50 bg-[#12141F] p-8 text-center shadow-2xl">
@@ -973,24 +906,9 @@ style={{ backgroundColor: tm.color }}
 ))}
 </div>
 
-<div className="mt-7 flex items-center justify-center gap-3">
-<button
-type="button"
-data-start="true"
-onClick={() => sendAction({ type: 'start_game' })}
-className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#E6B85C] px-7 py-3 font-bold text-[#08090E] hover:bg-[#F1C974]"
->
-<RotateCcw className="h-4 w-4" />
-{t.playAgain}
-</button>
-<button
-type="button"
-onClick={() => sendAction({ type: 'reset_game' })}
-className="min-h-[48px] rounded-xl border border-white/15 bg-[#191C2B] px-5 py-3 text-sm font-semibold text-[#F8F6F0] hover:border-white/30"
->
-{t.backToLobby}
-</button>
-</div>
+<p className="mt-6 text-xs text-[#94A3B8]">
+{t.waitingForHost}
+</p>
 </div>
 </div>
 )}

@@ -234,3 +234,65 @@ assert.equal(st.timeline[0].event.isCustom, false);
 assert.equal(st.currentCard?.isCustom, true);
 assert.equal(st.currentCard?.year, 2019);
 });
+
+test('timer reaching zero without slot burns bank and reveals true spot', () => {
+let st = createInitialState();
+st = applyGameAction(st, { type: 'start_game' }, () => 0);
+st = {
+...st,
+timeline: [{ event: makeEvent('a', 2000), isAnchor: true }],
+currentCard: makeEvent('b', 1995),
+selectedSlot: null,
+streak: 2,
+roundBank: 250,
+timer: 1,
+timerRunning: true
+};
+
+st = applyGameAction(st, { type: 'tick_timer' });
+assert.equal(st.timer, 0);
+assert.equal(st.timerRunning, false);
+assert.equal(st.phase, 'RESULT_LOSS');
+assert.equal(st.roundBank, 0);
+assert.equal(st.revealResult?.timedOut, true);
+assert.equal(st.revealResult?.burnedPoints, 250);
+assert.equal(st.timeline.length, 2);
+assert.equal(st.timeline[0].event.year, 1995);
+});
+
+test('timer reaching zero with selected slot auto-reveals guess', () => {
+let st = createInitialState();
+st = applyGameAction(st, { type: 'start_game' }, () => 0);
+st = {
+...st,
+timeline: [{ event: makeEvent('a', 2000), isAnchor: true }],
+currentCard: makeEvent('b', 2010),
+selectedSlot: 1,
+timer: 1,
+timerRunning: true
+};
+
+st = applyGameAction(st, { type: 'tick_timer' });
+assert.equal(st.timer, 0);
+assert.equal(st.phase, 'REVEALING');
+assert.equal(st.revealResult?.isCorrect, true);
+});
+
+test('confident player can reveal early while timer is still running', () => {
+let st = createInitialState();
+st = applyGameAction(st, { type: 'start_game' }, () => 0);
+st = {
+...st,
+timeline: [{ event: makeEvent('a', 2000), isAnchor: true }],
+currentCard: makeEvent('b', 2010),
+timer: 22,
+timerRunning: true
+};
+
+st = applyGameAction(st, { type: 'select_slot', slot: 1 });
+st = applyGameAction(st, { type: 'reveal_year' });
+assert.equal(st.phase, 'REVEALING');
+assert.equal(st.timerRunning, false);
+assert.equal(st.timer, 22);
+});
+

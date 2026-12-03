@@ -119,6 +119,7 @@ client.send(payload);
 function dispatchServerAction(
 action: GameAction
 ): GameState {
+const wasRevealing = gameState.phase === 'REVEALING';
 const next = applyGameAction(gameState, action);
 if (next === gameState) {
 return gameState;
@@ -128,14 +129,14 @@ saveState(gameState);
 broadcastState();
 
 if (
-action.type === 'reveal_year' &&
+!wasRevealing &&
 gameState.phase === 'REVEALING'
 ) {
 if (revealTimer) {
 clearTimeout(revealTimer);
 }
 // finish odometer roll after 2.35s on server
-// prevents stuck spin if tv disconnects
+// works for both early reveal and auto-reveal at 0s
 revealTimer = setTimeout(() => {
 revealTimer = null;
 if (gameState.phase === 'REVEALING') {

@@ -728,11 +728,63 @@ base.timerFrozen
 return prev;
 }
 if (base.timer <= 1) {
+// if team already picked a slot auto-reveal it now
+// otherwise time ran out so burn bank and reveal spot
+if (base.selectedSlot !== null && base.currentCard) {
+const revealed = applyGameAction(
+{ ...base, timer: 0, timerRunning: false },
+{ type: 'reveal_year' },
+rng
+);
+return { ...revealed, version: base.version };
+}
+
+if (!base.currentCard) {
+return withSound(
+{ ...base, timer: 0, timerRunning: false },
+'timeup'
+);
+}
+
+const trueSlot = findChronologicalSlot(
+base.timeline,
+base.currentCard.year
+);
+const nextTimeline = base.timeline.map((t) => ({
+...t,
+justPlaced: false
+}));
+nextTimeline.splice(trueSlot, 0, {
+event: base.currentCard,
+isAnchor: false,
+justPlaced: true,
+placedCorrectly: false
+});
+
 return withSound(
 {
 ...base,
+phase: 'RESULT_LOSS',
 timer: 0,
-timerRunning: false
+timerRunning: false,
+timeline: nextTimeline,
+streak: 0,
+roundBank: 0,
+marginActive: false,
+revealResult: {
+card: base.currentCard,
+chosenSlot: -1,
+trueSlot,
+isCorrect: false,
+timedOut: true,
+minYear: null,
+maxYear: null,
+marginUsed: false,
+odometerStartYear: base.currentCard.year,
+autoBanked: false,
+awardedPoints: 0,
+burnedPoints: base.roundBank
+}
 },
 'timeup'
 );

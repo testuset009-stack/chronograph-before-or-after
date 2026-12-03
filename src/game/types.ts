@@ -85,6 +85,7 @@ card: ChronoEvent;
 chosenSlot: number;
 trueSlot: number;
 isCorrect: boolean;
+timedOut?: boolean;
 minYear: number | null;
 maxYear: number | null;
 marginUsed: boolean;

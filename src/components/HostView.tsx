@@ -39,7 +39,6 @@ interface HostViewProps {
 state: GameState;
 connected: boolean;
 sendAction: (action: GameAction) => void;
-onOpenRoute?: (route: '/' | '/studio') => void;
 embedded?: boolean;
 }
 
@@ -49,7 +48,6 @@ export function HostView({
 state,
 connected,
 sendAction,
-onOpenRoute,
 embedded = false
 }: HostViewProps) {
 const t = DICT[state.settings.lang];
@@ -175,15 +173,32 @@ connected ? 'bg-emerald-400' : 'bg-amber-400'
 </div>
 
 <div className="flex items-center gap-1.5 shrink-0">
-{!embedded && onOpenRoute && (
+{(state.status === 'PLAYING' ||
+state.status === 'PAUSED') && (
 <button
 type="button"
-aria-label={t.tvScreen}
-onClick={() => onOpenRoute('/')}
-className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#151828] px-2.5 text-xs font-semibold text-[#F8F6F0] hover:border-[#E6B85C] whitespace-nowrap"
+aria-label={
+state.status === 'PAUSED' ? t.resume : t.pauseShow
+}
+onClick={() =>
+sendAction({
+type:
+state.status === 'PAUSED'
+? 'resume_game'
+: 'pause_game'
+})
+}
+className={`flex h-[38px] w-[38px] items-center justify-center rounded-lg border ${
+state.status === 'PAUSED'
+? 'border-[#E6B85C] bg-[#E6B85C]/20 text-[#FDE68A]'
+: 'border-white/15 bg-[#151828] text-[#F8F6F0]'
+}`}
 >
-<Tv className="h-3.5 w-3.5 text-[#E6B85C]" />
-<span className="hidden sm:inline">{t.tvScreen}</span>
+{state.status === 'PAUSED' ? (
+<Play className="h-4 w-4" />
+) : (
+<Pause className="h-4 w-4" />
+)}
 </button>
 )}
 <button
@@ -339,12 +354,30 @@ state.settings.lang
 </section>
 )}
 
+{/* timeout or loss alert directly on host phone */}
+{state.status === 'PLAYING' &&
+state.phase === 'RESULT_LOSS' &&
+state.revealResult && (
+<section
+data-testid="host-loss-banner"
+className="rounded-xl border border-red-500/45 bg-red-950/45 px-4 py-3 text-sm font-bold text-red-300"
+>
+{state.revealResult.timedOut
+? t.timeOutTitle
+: t.missTitle}{' '}
+· {t.bankBurned}
+</section>
+)}
+
 {/* big touch-friendly slot selection buttons */}
 {state.status === 'PLAYING' &&
 state.phase === 'PLACING' && (
 <section className="space-y-2">
-<div className="text-xs font-semibold text-[#94A3B8]">
-{t.selectSlotHint}
+<div className="flex flex-wrap items-center justify-between gap-1 text-xs font-semibold text-[#94A3B8]">
+<span>{t.selectSlotHint}</span>
+<span className="text-[11px] font-medium text-[#E6B85C]/90">
+{t.earlyAnswerHint}
+</span>
 </div>
 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
 {slotButtons.map((sb) => {

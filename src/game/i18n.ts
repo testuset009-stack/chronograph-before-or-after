@@ -110,6 +110,16 @@ statusLobby: string;
 statusPlaying: string;
 statusPaused: string;
 statusOver: string;
+themeTitle: string;
+themeNeon: string;
+themeClassic: string;
+soloModeTag: string;
+soloRecordLabel: string;
+newRecordBanner: string;
+nextRound: string;
+resetRecord: string;
+backToTvDebug: string;
+teamsModeHint: string;
 }
 
 export const DICT: Record<Lang, Dict> = {
@@ -220,7 +230,17 @@ tvSoundOff: '🔇 ЗВУК ТВ: ВИКЛ',
 statusLobby: 'ОЧІКУВАННЯ',
 statusPlaying: 'ЕФІР',
 statusPaused: 'ПАУЗА',
-statusOver: 'ФІНАЛ'
+statusOver: 'ФІНАЛ',
+themeTitle: 'Тема оформлення ТВ',
+themeNeon: 'Неоновий Хронограф',
+themeClassic: 'Класика ТВ',
+soloModeTag: 'Соло проти рекорду',
+soloRecordLabel: 'Рекорд',
+newRecordBanner: 'Новий рекорд!',
+nextRound: 'Наступний раунд',
+resetRecord: 'Скинути рекорд',
+backToTvDebug: 'На екран ТВ',
+teamsModeHint: '1 команда — гра на рекорд · 2–6 — по черзі'
 },
 en: {
 gameTitle: 'Chronograph',
@@ -329,7 +349,17 @@ tvSoundOff: '🔇 TV SOUND: OFF',
 statusLobby: 'WAITING',
 statusPlaying: 'LIVE',
 statusPaused: 'PAUSED',
-statusOver: 'FINALE'
+statusOver: 'FINALE',
+themeTitle: 'TV Visual Theme',
+themeNeon: 'Neon Chronograph',
+themeClassic: 'Classic TV',
+soloModeTag: 'Solo vs Record',
+soloRecordLabel: 'Best Record',
+newRecordBanner: 'New Record!',
+nextRound: 'Next Round',
+resetRecord: 'Clear Record',
+backToTvDebug: 'Back to TV',
+teamsModeHint: '1 team — beat the record · 2–6 — turn by turn'
 }
 };
 

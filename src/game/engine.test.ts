@@ -339,4 +339,72 @@ assert.equal(st.timeline[0].event.id, 'miss-ans');
 assert.equal(st.timeline[0].event.year, 2015);
 });
 
+test('default theme is neon and switches cleanly to classic', () => {
+let st = createInitialState();
+assert.equal(st.settings.theme, 'neon');
+assert.equal(st.teams.length, 2);
+
+st = applyGameAction(st, {
+type: 'update_settings',
+patch: { theme: 'classic' }
+});
+assert.equal(st.settings.theme, 'classic');
+
+st = applyGameAction(st, {
+type: 'update_settings',
+patch: { theme: 'neon' }
+});
+assert.equal(st.settings.theme, 'neon');
+});
+
+test('solo 1-team mode tracks and persists soloRecord across games', () => {
+let st = createInitialState();
+// can remove down to 1 team, but never 0
+st = applyGameAction(st, {
+type: 'remove_team',
+teamId: st.teams[1].id
+});
+assert.equal(st.teams.length, 1);
+
+st = applyGameAction(st, {
+type: 'remove_team',
+teamId: st.teams[0].id
+});
+assert.equal(st.teams.length, 1);
+
+st = applyGameAction(st, { type: 'start_game' }, () => 0);
+assert.equal(st.soloRecord, 0);
+assert.equal(st.newRecordBroken, false);
+
+st = {
+...st,
+phase: 'RESULT_WIN',
+roundBank: 500,
+streak: 3
+};
+st = applyGameAction(st, { type: 'bank_points' }, () => 0);
+assert.equal(st.teams[0].score, 500);
+assert.equal(st.soloRecord, 500);
+assert.equal(st.newRecordBroken, true);
+assert.equal(st.round, 2);
+assert.equal(st.activeTeamIdx, 0);
+
+// soloRecord survives reset_game and new start_game
+st = applyGameAction(st, { type: 'reset_game' });
+assert.equal(st.soloRecord, 500);
+assert.equal(st.newRecordBroken, false);
+assert.equal(st.teams[0].score, 0);
+
+// set_team_count can scale to 4 teams and back to 1
+st = applyGameAction(st, { type: 'set_team_count', count: 4 });
+assert.equal(st.teams.length, 4);
+st = applyGameAction(st, { type: 'set_team_count', count: 1 });
+assert.equal(st.teams.length, 1);
+
+// reset_solo_record zeroes record explicitly
+st = applyGameAction(st, { type: 'reset_solo_record' });
+assert.equal(st.soloRecord, 0);
+});
+
+
 

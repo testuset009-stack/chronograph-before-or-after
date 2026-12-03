@@ -53,6 +53,8 @@ jokers: { margin: 2, freeze: 2 }
 }
 ],
 activeTeamIdx: 0,
+soloRecord: 0,
+newRecordBroken: false,
 timeline: [],
 currentCard: null,
 lastResolvedCard: null,
@@ -73,6 +75,7 @@ showPurpleFox: true
 },
 settings: {
 lang: 'uk',
+theme: 'neon',
 pack: 'all',
 timerDuration: 25,
 sharedTimeline: false,
@@ -333,6 +336,31 @@ soundSeq: cue === 'none' ? state.soundSeq : state.soundSeq + 1
 };
 }
 
+// update solo high score when playing with one team
+// sets newRecordBroken flag so tv shows celebration
+function syncSoloRecord(
+state: GameState,
+teams: Team[]
+): { soloRecord: number; newRecordBroken: boolean } {
+if (teams.length !== 1) {
+return {
+soloRecord: state.soloRecord,
+newRecordBroken: state.newRecordBroken
+};
+}
+const soloScore = teams[0]?.score || 0;
+if (soloScore > state.soloRecord) {
+return {
+soloRecord: soloScore,
+newRecordBroken: true
+};
+}
+return {
+soloRecord: state.soloRecord,
+newRecordBroken: state.newRecordBroken
+};
+}
+
 // prepare fresh turn for active team
 // keeps or resets timeline based on setting
 function startTeamTurn(
@@ -467,6 +495,7 @@ teams: resetTeams,
 round: 1,
 turnCount: 0,
 activeTeamIdx: 0,
+newRecordBroken: false,
 timeline: [],
 lastResolvedCard: null,
 usedIds: []
@@ -512,6 +541,8 @@ const fresh = createInitialState();
 return {
 ...fresh,
 version: base.version,
+soloRecord: base.soloRecord,
+newRecordBroken: false,
 teams: base.teams.map((t) => ({
 ...t,
 score: 0,
@@ -632,6 +663,8 @@ bestStreak: Math.max(t.bestStreak, nextStreak)
 };
 });
 
+const rec = syncSoloRecord(base, teams);
+
 return withSound(
 {
 ...base,
@@ -639,6 +672,8 @@ phase: 'RESULT_WIN',
 timeline: nextTimeline,
 lastResolvedCard: res.card,
 teams,
+soloRecord: rec.soloRecord,
+newRecordBroken: rec.newRecordBroken,
 streak: nextStreak,
 roundBank: res.autoBanked ? 0 : nextBank,
 marginActive: false
@@ -674,9 +709,12 @@ i === base.activeTeamIdx
 ? { ...t, score: t.score + banked }
 : t
 );
+const rec = syncSoloRecord(base, teams);
 const bankedState: GameState = {
 ...base,
 teams,
+soloRecord: rec.soloRecord,
+newRecordBroken: rec.newRecordBroken,
 roundBank: 0,
 streak: 0
 };
@@ -886,7 +924,13 @@ t.id === action.teamId
 ? { ...t, score: Math.max(0, t.score + action.delta) }
 : t
 );
-return { ...base, teams };
+const rec = syncSoloRecord(base, teams);
+return {
+...base,
+teams,
+soloRecord: rec.soloRecord,
+newRecordBroken: rec.newRecordBroken
+};
 }
 
 if (action.type === 'set_active_team') {
@@ -899,6 +943,62 @@ return prev;
 return {
 ...base,
 activeTeamIdx: action.index
+};
+}
+
+if (action.type === 'set_team_count') {
+const wanted = Math.max(1, Math.min(6, Math.round(action.count)));
+if (wanted === base.teams.length) return prev;
+let nextTeams = [...base.teams];
+if (wanted < nextTeams.length) {
+nextTeams = nextTeams.slice(0, wanted);
+} else {
+const defaultUk = [
+'Команда Альфа',
+'Команда Омега',
+'Команда Сігма',
+'Команда Дельта',
+'Команда Вега',
+'Команда Нова'
+];
+const defaultEn = [
+'Team Alpha',
+'Team Omega',
+'Team Sigma',
+'Team Delta',
+'Team Vega',
+'Team Nova'
+];
+while (nextTeams.length < wanted) {
+const idx = nextTeams.length;
+const names =
+base.settings.lang === 'uk' ? defaultUk : defaultEn;
+nextTeams.push({
+id: `t-${Date.now()}-${idx}`,
+name: names[idx] || `Team ${idx + 1}`,
+color: TEAM_COLORS[idx % TEAM_COLORS.length],
+score: 0,
+bestStreak: 0,
+jokers: { margin: 2, freeze: 2 }
+});
+}
+}
+const nextIdx = Math.min(
+base.activeTeamIdx,
+nextTeams.length - 1
+);
+return {
+...base,
+teams: nextTeams,
+activeTeamIdx: nextIdx
+};
+}
+
+if (action.type === 'reset_solo_record') {
+return {
+...base,
+soloRecord: 0,
+newRecordBroken: false
 };
 }
 
@@ -925,7 +1025,7 @@ teams: [...base.teams, newTeam]
 }
 
 if (action.type === 'remove_team') {
-if (base.teams.length <= 2) return prev;
+if (base.teams.length <= 1) return prev;
 const filtered = base.teams.filter(
 (t) => t.id !== action.teamId
 );

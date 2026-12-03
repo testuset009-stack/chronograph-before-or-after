@@ -34,24 +34,43 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 // load saved state or fall back to fresh show
 // guards against broken json files
 function loadState(): GameState {
+const fresh = createInitialState();
 try {
 if (fs.existsSync(STATE_FILE)) {
 const raw = fs.readFileSync(STATE_FILE, 'utf8');
-const parsed = JSON.parse(raw) as GameState;
-if (parsed && Array.isArray(parsed.teams)) {
+const parsed = JSON.parse(raw) as Partial<GameState>;
+if (parsed && Array.isArray(parsed.teams) && parsed.teams.length > 0) {
+const merged: GameState = {
+...fresh,
+...parsed,
+soloRecord:
+typeof parsed.soloRecord === 'number'
+? parsed.soloRecord
+: 0,
+newRecordBroken: Boolean(parsed.newRecordBroken),
+settings: {
+...fresh.settings,
+...(parsed.settings || {}),
+theme:
+parsed.settings?.theme === 'classic' ||
+parsed.settings?.theme === 'neon'
+? parsed.settings.theme
+: 'neon'
+}
+};
 // recover if server stopped mid odometer spin
-if (parsed.phase === 'REVEALING') {
-return applyGameAction(parsed, {
+if (merged.phase === 'REVEALING') {
+return applyGameAction(merged, {
 type: 'complete_reveal'
 });
 }
-return parsed;
+return merged;
 }
 }
 } catch {
 // fall back to fresh initial state
 }
-return createInitialState();
+return fresh;
 }
 
 // write current game state to json file

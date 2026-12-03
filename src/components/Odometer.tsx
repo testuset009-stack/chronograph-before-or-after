@@ -1,6 +1,7 @@
 // 4-digit mechanical year odometer drum display
-// plays synced web audio clicks while rolling to year
+// supports neon electric glow and locked classic drums
 import { useEffect, useRef, useState } from 'react';
+import { ThemeId } from '../game/types';
 import { chronoSound } from '../utils/sound';
 
 interface OdometerProps {
@@ -8,13 +9,15 @@ startYear: number;
 targetYear: number;
 spinning: boolean;
 outcome: 'spinning' | 'win' | 'loss';
+theme?: ThemeId;
 }
 
 export function Odometer({
 startYear,
 targetYear,
 spinning,
-outcome
+outcome,
+theme = 'neon'
 }: OdometerProps) {
 const [shownYear, setShownYear] = useState(
 spinning ? startYear : targetYear
@@ -67,9 +70,15 @@ const isNeg = shownYear < 0;
 const digits = String(Math.abs(shownYear))
 .padStart(4, '0')
 .split('');
+const isNeon = theme === 'neon';
 
-const borderClass =
-outcome === 'win'
+const borderClass = isNeon
+? outcome === 'win'
+? 'border-[#34D399] bg-[#041E17] text-[#6EE7B7] shadow-[0_0_26px_rgba(52,211,153,0.55)]'
+: outcome === 'loss'
+? 'border-[#FB7185] bg-[#240615] text-[#FDA4AF] shadow-[0_0_26px_rgba(251,113,133,0.55)]'
+: 'border-[#22D3EE] bg-[#060314] text-[#67E8F9] shadow-[0_0_28px_rgba(34,211,238,0.48)]'
+: outcome === 'win'
 ? 'border-emerald-400 bg-emerald-950/90 text-emerald-200'
 : outcome === 'loss'
 ? 'border-rose-400 bg-rose-950/90 text-rose-200'
@@ -82,7 +91,11 @@ aria-live="polite"
 data-testid="year-odometer"
 >
 {isNeg && (
-<span className="font-mono-num text-5xl font-extrabold text-[#E6B85C]">
+<span
+className={`font-mono-num text-5xl font-extrabold ${
+isNeon ? 'text-[#EC4899]' : 'text-[#E6B85C]'
+}`}
+>
 -
 </span>
 )}
@@ -93,9 +106,25 @@ className={`relative flex h-24 w-20 items-center justify-center overflow-hidden 
 >
 <div
 aria-hidden="true"
-className="pointer-events-none absolute inset-x-0 top-1/2 h-[2px] bg-black/50"
+className={`pointer-events-none absolute inset-x-0 top-1/2 h-[2px] ${
+isNeon ? 'bg-[#22D3EE]/30' : 'bg-black/50'
+}`}
 />
-<span className="relative z-10 leading-none">
+<span
+className="relative z-10 leading-none"
+style={
+isNeon
+? {
+textShadow:
+outcome === 'win'
+? '0 0 18px rgba(52,211,153,0.85)'
+: outcome === 'loss'
+? '0 0 18px rgba(251,113,133,0.85)'
+: '0 0 18px rgba(34,211,238,0.85)'
+}
+: undefined
+}
+>
 {ch}
 </span>
 </div>

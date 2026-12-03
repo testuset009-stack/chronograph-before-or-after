@@ -4,8 +4,10 @@ import { useMemo, useState } from 'react';
 import {
 ArrowRight,
 Check,
+Crown,
 Eye,
 Lock,
+Monitor,
 Pause,
 Play,
 Plus,
@@ -14,6 +16,7 @@ RotateCcw,
 Settings,
 ShieldCheck,
 Snowflake,
+Sparkles,
 Trash2,
 Trophy,
 Upload,
@@ -30,7 +33,12 @@ DICT,
 getCardFact,
 getCardTitle
 } from '../game/i18n';
-import { GameAction, GameState, PackId } from '../game/types';
+import {
+GameAction,
+GameState,
+PackId,
+ThemeId
+} from '../game/types';
 
 interface HostViewProps {
 state: GameState;
@@ -38,6 +46,7 @@ connected: boolean;
 sendAction: (action: GameAction) => void;
 hostIpInfo?: { ip: string; port: number } | null;
 embedded?: boolean;
+onBackToTv?: () => void;
 }
 
 type HostTab = 'live' | 'cards' | 'setup';
@@ -47,9 +56,12 @@ state,
 connected,
 sendAction,
 hostIpInfo,
-embedded = false
+embedded = false,
+onBackToTv
 }: HostViewProps) {
 const t = DICT[state.settings.lang];
+const isNeon = state.settings.theme !== 'classic';
+const isSolo = state.teams.length === 1;
 const [tab, setTab] = useState<HostTab>('live');
 
 const [newYear, setNewYear] = useState('');
@@ -165,12 +177,25 @@ className={`mx-auto flex w-full flex-col pb-10 ${
 embedded ? 'max-w-full' : 'max-w-[540px]'
 }`}
 >
-{/* knight-tournament style top network address bar */}
+{/* top network address bar with debug return to tv */}
 <div className="mb-2.5 flex items-center justify-between gap-2 rounded-lg border border-[#1E293B] bg-[#131C2E] px-3 py-2">
 <div className="min-w-0 truncate text-xs text-[#94A3B8]">
 <span>TV URL: </span>
 <b className="font-mono-num text-[#38BDF8]">{tvUrl}</b>
 </div>
+<div className="flex shrink-0 items-center gap-1.5">
+{onBackToTv && (
+<button
+type="button"
+data-testid="host-back-to-tv-btn"
+onClick={onBackToTv}
+aria-label={t.backToTvDebug}
+className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#38BDF8]/60 bg-[#0F172A] px-2.5 text-xs font-extrabold text-[#38BDF8] hover:bg-[#172554]"
+>
+<Monitor className="h-3.5 w-3.5" />
+{t.backToTvDebug}
+</button>
+)}
 <button
 type="button"
 onClick={() =>
@@ -185,6 +210,7 @@ className="min-h-[34px] shrink-0 rounded-md border border-[#334155] bg-[#1E293B]
 >
 LANG: {state.settings.lang.toUpperCase()}
 </button>
+</div>
 </div>
 
 {/* topBar matching knight-tournament host header */}
@@ -332,8 +358,9 @@ state.settings.lang
 )}
 </div>
 
-{/* statusSubRow: tv sound toggle and pause show */}
+{/* statusSubRow: tv sound, quick theme toggle and pause */}
 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+<div className="flex flex-wrap items-center gap-2">
 <button
 type="button"
 onClick={() =>
@@ -348,6 +375,28 @@ className="min-h-[38px] rounded-md border border-[#334155] bg-[#1E293B] px-3 tex
 ? t.tvSoundOff
 : t.tvSoundOn}
 </button>
+
+<button
+type="button"
+data-testid="host-theme-quick-toggle"
+onClick={() =>
+sendAction({
+type: 'update_settings',
+patch: {
+theme: isNeon ? 'classic' : 'neon'
+}
+})
+}
+className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-md border px-3 text-xs font-extrabold ${
+isNeon
+? 'border-[#EC4899]/70 bg-[#250D3E] text-[#F9A8D4]'
+: 'border-[#E6B85C]/60 bg-[#1E293B] text-[#FDE68A]'
+}`}
+>
+<Sparkles className="h-3.5 w-3.5" />
+{isNeon ? t.themeNeon : t.themeClassic}
+</button>
+</div>
 
 {(state.status === 'PLAYING' ||
 state.status === 'PAUSED') && (
@@ -528,8 +577,21 @@ state.timerFrozen
 
 {/* teams and quick score controls */}
 <section className="rounded-[10px] border border-[#1E293B] bg-[#131C2E] p-3">
-<div className="mb-2 text-[12px] font-extrabold tracking-wide text-[#94A3B8]">
-{t.teamsTitle.toUpperCase()}
+<div className="mb-2 flex items-center justify-between text-[12px] font-extrabold tracking-wide text-[#94A3B8]">
+<span>
+{isSolo
+? t.soloModeTag.toUpperCase()
+: t.teamsTitle.toUpperCase()}
+</span>
+{isSolo && (
+<span
+data-testid="host-solo-record"
+className="inline-flex items-center gap-1 font-mono-num text-[#F472B6]"
+>
+<Crown className="h-3.5 w-3.5" />
+{t.soloRecordLabel}: {state.soloRecord}
+</span>
+)}
 </div>
 <div className="space-y-2">
 {state.teams.map((tm, idx) => {
@@ -791,9 +853,49 @@ className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[#F
 </div>
 )}
 
-{/* tab 3: branding teams rules and reset */}
+{/* tab 3: themes branding teams rules and reset */}
 {tab === 'setup' && (
 <div className="flex flex-col gap-3">
+{/* visual theme selector */}
+<section className="space-y-2.5 rounded-[10px] border border-[#1E293B] bg-[#131C2E] p-3">
+<div className="flex items-center gap-1.5 text-xs font-extrabold text-[#38BDF8]">
+<Sparkles className="h-3.5 w-3.5" />
+{t.themeTitle.toUpperCase()}
+</div>
+<div className="grid grid-cols-2 gap-2">
+{(
+[
+['neon', t.themeNeon],
+['classic', t.themeClassic]
+] as [ThemeId, string][]
+).map(([id, label]) => {
+const active = state.settings.theme === id;
+return (
+<button
+key={id}
+type="button"
+data-testid={`host-theme-${id}`}
+onClick={() =>
+sendAction({
+type: 'update_settings',
+patch: { theme: id }
+})
+}
+className={`flex min-h-[50px] flex-col items-center justify-center rounded-lg border-2 px-3 py-2 text-xs font-extrabold transition-all ${
+active
+? id === 'neon'
+? 'border-[#22D3EE] bg-[#1A0B38] text-[#67E8F9] shadow-[0_0_16px_rgba(34,211,238,0.28)]'
+: 'border-[#E6B85C] bg-[#172554] text-[#FDE68A]'
+: 'border-[#334155] bg-[#090D16] text-[#94A3B8]'
+}`}
+>
+<span>{label}</span>
+</button>
+);
+})}
+</div>
+</section>
+
 <section className="space-y-2.5 rounded-[10px] border border-[#1E293B] bg-[#131C2E] p-3">
 <div className="text-xs font-extrabold text-[#38BDF8]">
 {t.brandingTitle.toUpperCase()}
@@ -843,9 +945,64 @@ className="h-4 w-4 accent-[#A855F7]"
 </section>
 
 <section className="space-y-2.5 rounded-[10px] border border-[#1E293B] bg-[#131C2E] p-3">
-<div className="text-xs font-extrabold text-[#38BDF8]">
+<div className="flex items-center justify-between">
+<span className="text-xs font-extrabold text-[#38BDF8]">
 {t.teamsTitle.toUpperCase()} ({state.teams.length}/6)
+</span>
+<span className="text-[11px] text-[#94A3B8]">
+{t.teamsModeHint}
+</span>
 </div>
+
+{/* quick 1-6 team count bar (1 = solo vs record) */}
+<div className="grid grid-cols-6 gap-1.5">
+{[1, 2, 3, 4, 5, 6].map((cnt) => (
+<button
+key={cnt}
+type="button"
+data-testid={`host-team-count-${cnt}`}
+onClick={() =>
+sendAction({
+type: 'set_team_count',
+count: cnt
+})
+}
+className={`min-h-[40px] rounded-lg border font-mono-num text-xs font-extrabold ${
+state.teams.length === cnt
+? cnt === 1
+? 'border-[#EC4899] bg-[#3B0A45] text-[#F9A8D4]'
+: 'border-[#38BDF8] bg-[#2563EB] text-white'
+: 'border-[#334155] bg-[#090D16] text-[#CBD5E1]'
+}`}
+>
+{cnt === 1 ? '1★' : cnt}
+</button>
+))}
+</div>
+
+{isSolo && (
+<div className="flex items-center justify-between rounded-lg border border-[#EC4899]/50 bg-[#1B0930] px-3 py-2 text-xs">
+<span className="inline-flex items-center gap-1.5 font-extrabold text-[#F9A8D4]">
+<Crown className="h-4 w-4" />
+{t.soloModeTag} · {t.soloRecordLabel}:{' '}
+<b className="font-mono-num text-white">
+{state.soloRecord}
+</b>
+</span>
+{state.soloRecord > 0 && (
+<button
+type="button"
+onClick={() =>
+sendAction({ type: 'reset_solo_record' })
+}
+className="rounded border border-[#F43F5E]/60 px-2 py-1 text-[11px] font-bold text-[#FDA4AF]"
+>
+{t.resetRecord}
+</button>
+)}
+</div>
+)}
+
 <div className="space-y-2">
 {state.teams.map((tm) => (
 <div key={tm.id} className="flex items-center gap-2">
@@ -866,7 +1023,7 @@ name: e.target.value
 }
 className="min-h-[42px] flex-1 rounded-lg border border-[#334155] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
 />
-{state.teams.length > 2 && (
+{state.teams.length > 1 && (
 <button
 type="button"
 aria-label={`Remove ${tm.name}`}
@@ -1147,7 +1304,7 @@ data-testid="host-next-team-btn"
 onClick={() => sendAction({ type: 'next_team' })}
 className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-5 text-base font-black text-white active:scale-[0.98]"
 >
-{t.nextTeam}
+{state.teams.length === 1 ? t.nextRound : t.nextTeam}
 <ArrowRight className="h-5 w-5" />
 </button>
 );

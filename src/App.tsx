@@ -116,6 +116,7 @@ state={state}
 connected={connected}
 sendAction={sendAction}
 hostIpInfo={hostIpInfo}
+onBackToTv={() => navigate('/')}
 />
 ) : route === '/studio' ? (
 <StudioSplitView

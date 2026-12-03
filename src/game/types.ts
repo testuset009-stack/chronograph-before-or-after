@@ -3,6 +3,8 @@
 
 export type Lang = 'uk' | 'en';
 
+export type ThemeId = 'neon' | 'classic';
+
 export type PackId =
 | 'pop_nostalgia'
 | 'history_science'
@@ -72,6 +74,7 @@ showPurpleFox: boolean;
 
 export interface GameSettings {
 lang: Lang;
+theme: ThemeId;
 pack: PackId;
 timerDuration: number;
 sharedTimeline: boolean;
@@ -103,6 +106,8 @@ round: number;
 turnCount: number;
 teams: Team[];
 activeTeamIdx: number;
+soloRecord: number;
+newRecordBroken: boolean;
 timeline: TimelineCard[];
 currentCard: ChronoEvent | null;
 lastResolvedCard: ChronoEvent | null;
@@ -149,6 +154,8 @@ export type GameAction =
 | { type: 'use_joker_freeze' }
 | { type: 'adjust_score'; teamId: string; delta: number }
 | { type: 'set_active_team'; index: number }
+| { type: 'set_team_count'; count: number }
+| { type: 'reset_solo_record' }
 | { type: 'add_team'; name: string }
 | { type: 'remove_team'; teamId: string }
 | { type: 'rename_team'; teamId: string; name: string }

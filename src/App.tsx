@@ -1,5 +1,5 @@
-// strict route separation between smart tv and host phone
-// optional debug bar toggles views via ?debug=1 or corner trigger
+// strict route separation between 16:9 smart tv and phone host
+// includes invisible top-right triple tap and opt-in debug bar
 import { useCallback, useEffect, useState } from 'react';
 import { HostView } from './components/HostView';
 import { StudioSplitView } from './components/StudioSplitView';
@@ -45,11 +45,14 @@ window.addEventListener('popstate', onPop);
 return () => window.removeEventListener('popstate', onPop);
 }, []);
 
-const navigate = useCallback((next: AppRoute) => {
+const navigate = useCallback(
+(next: AppRoute) => {
 const suffix = debugBar ? '?debug=1' : '';
 window.history.pushState({}, '', `${next}${suffix}`);
 setRoute(next);
-}, [debugBar]);
+},
+[debugBar]
+);
 
 // keyboard shortcut D toggles debug switcher on desktop
 useEffect(() => {
@@ -65,21 +68,21 @@ return () => window.removeEventListener('keydown', onKey);
 }, []);
 
 return (
-<div className="relative min-h-screen w-full bg-[#08090E]">
+<div className="relative min-h-screen w-full bg-[#060911]">
 {/* debug-only switcher bar hidden on normal tv and phone */}
 {debugBar && (
 <div
 data-testid="debug-switcher"
-className="sticky top-0 z-50 flex items-center justify-between border-b border-amber-500/30 bg-[#14110B] px-3 py-1.5 text-xs"
+className="sticky top-0 z-50 flex h-[38px] items-center justify-between border-b border-[#1E293B] bg-[#131C2E] px-3 text-xs"
 >
 <div className="flex items-center gap-1.5">
-<span className="font-mono-num font-bold text-[#E6B85C]">
+<span className="font-mono-num font-extrabold text-[#38BDF8]">
 DEBUG
 </span>
 {(
 [
-['/', 'TV'],
-['/host', 'Host'],
+['/', 'TV 16:9'],
+['/host', 'Host Phone'],
 ['/studio', 'Split']
 ] as [AppRoute, string][]
 ).map(([path, label]) => (
@@ -87,9 +90,9 @@ DEBUG
 key={path}
 type="button"
 onClick={() => navigate(path)}
-className={`rounded-md px-2.5 py-1 font-semibold ${
+className={`rounded px-2.5 py-1 font-bold ${
 route === path
-? 'bg-[#E6B85C] text-[#08090E]'
+? 'bg-[#2563EB] text-white'
 : 'text-[#CBD5E1] hover:bg-white/10'
 }`}
 >
@@ -112,6 +115,7 @@ className="text-[#94A3B8] hover:text-white"
 state={state}
 connected={connected}
 sendAction={sendAction}
+hostIpInfo={hostIpInfo}
 />
 ) : route === '/studio' ? (
 <StudioSplitView
@@ -121,16 +125,20 @@ sendAction={sendAction}
 hostIpInfo={hostIpInfo}
 />
 ) : (
-<TvView state={state} hostIpInfo={hostIpInfo} />
+<TvView
+state={state}
+hostIpInfo={hostIpInfo}
+onSecretHostOpen={() => navigate('/host')}
+/>
 )}
 
-{/* tiny unobtrusive debug toggle only when bar is hidden */}
+{/* tiny whisper-subtle debug toggle when bar is closed */}
 {!debugBar && (
 <button
 type="button"
 data-testid="debug-open-btn"
 onClick={() => setDebugBar(true)}
-className="fixed bottom-2 right-2 z-40 rounded px-2 py-1 font-mono-num text-[10px] text-white/25 transition-opacity hover:bg-white/10 hover:text-white/80"
+className="fixed bottom-1.5 right-2 z-40 rounded px-1.5 py-0.5 font-mono-num text-[10px] text-white/20 transition-opacity hover:bg-white/10 hover:text-white/80"
 >
 debug
 </button>

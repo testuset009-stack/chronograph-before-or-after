@@ -105,6 +105,7 @@ teams: Team[];
 activeTeamIdx: number;
 timeline: TimelineCard[];
 currentCard: ChronoEvent | null;
+lastResolvedCard: ChronoEvent | null;
 selectedSlot: number | null;
 streak: number;
 roundBank: number;

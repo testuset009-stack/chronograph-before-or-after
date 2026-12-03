@@ -102,6 +102,14 @@ exitFullscreen: string;
 waitingForHost: string;
 earlyAnswerHint: string;
 pauseShow: string;
+referencePoint: string;
+tvScreenLabel: string;
+tvSoundOn: string;
+tvSoundOff: string;
+statusLobby: string;
+statusPlaying: string;
+statusPaused: string;
+statusOver: string;
 }
 
 export const DICT: Record<Lang, Dict> = {
@@ -204,7 +212,15 @@ fullscreen: 'На весь екран',
 exitFullscreen: 'Вийти з повного екрана',
 waitingForHost: 'Керування грою — з пульта ведучого',
 earlyAnswerHint: 'Можна відповідати достроково до завершення таймера',
-pauseShow: 'Пауза шоу'
+pauseShow: 'Пауза шоу',
+referencePoint: 'Точка відліку',
+tvScreenLabel: 'ЕКРАН ТВ',
+tvSoundOn: '🔊 ЗВУК ТВ: ВКЛ',
+tvSoundOff: '🔇 ЗВУК ТВ: ВИКЛ',
+statusLobby: 'ОЧІКУВАННЯ',
+statusPlaying: 'ЕФІР',
+statusPaused: 'ПАУЗА',
+statusOver: 'ФІНАЛ'
 },
 en: {
 gameTitle: 'Chronograph',
@@ -305,7 +321,15 @@ fullscreen: 'Fullscreen',
 exitFullscreen: 'Exit Fullscreen',
 waitingForHost: 'Game is controlled from Host Phone',
 earlyAnswerHint: 'Team ready early? Pick a slot and reveal anytime',
-pauseShow: 'Pause Show'
+pauseShow: 'Pause Show',
+referencePoint: 'Reference Point',
+tvScreenLabel: 'TV SCREEN',
+tvSoundOn: '🔊 TV SOUND: ON',
+tvSoundOff: '🔇 TV SOUND: OFF',
+statusLobby: 'WAITING',
+statusPlaying: 'LIVE',
+statusPaused: 'PAUSED',
+statusOver: 'FINALE'
 }
 };
 

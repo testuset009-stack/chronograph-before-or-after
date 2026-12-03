@@ -55,6 +55,7 @@ jokers: { margin: 2, freeze: 2 }
 activeTeamIdx: 0,
 timeline: [],
 currentCard: null,
+lastResolvedCard: null,
 selectedSlot: null,
 streak: 0,
 roundBank: 0,
@@ -344,13 +345,24 @@ justPlaced: false
 }));
 let usedIds = [...state.usedIds];
 
-// reset chain unless shared timeline is enabled
-// caps shared axis at 8 cards to stay readable
+// start new turn anchored on previous question answer
+// falls back to fresh world card only on very first turn
 if (
 !state.settings.sharedTimeline ||
 timeline.length === 0 ||
 timeline.length >= 8
 ) {
+if (state.lastResolvedCard) {
+timeline = [
+{
+event: state.lastResolvedCard,
+isAnchor: true
+}
+];
+if (!usedIds.includes(state.lastResolvedCard.id)) {
+usedIds.push(state.lastResolvedCard.id);
+}
+} else {
 const anchorDraw = drawNextCard(
 { ...state, timeline: [], usedIds },
 true,
@@ -363,6 +375,7 @@ event: anchorDraw.card,
 isAnchor: true
 }
 ];
+}
 }
 
 const nextDraw = drawNextCard(
@@ -455,6 +468,7 @@ round: 1,
 turnCount: 0,
 activeTeamIdx: 0,
 timeline: [],
+lastResolvedCard: null,
 usedIds: []
 };
 return withSound(startTeamTurn(ready, rng), 'start');
@@ -623,6 +637,7 @@ return withSound(
 ...base,
 phase: 'RESULT_WIN',
 timeline: nextTimeline,
+lastResolvedCard: res.card,
 teams,
 streak: nextStreak,
 roundBank: res.autoBanked ? 0 : nextBank,
@@ -637,6 +652,7 @@ return withSound(
 ...base,
 phase: 'RESULT_LOSS',
 timeline: nextTimeline,
+lastResolvedCard: res.card,
 streak: 0,
 roundBank: 0,
 marginActive: false
@@ -768,6 +784,7 @@ phase: 'RESULT_LOSS',
 timer: 0,
 timerRunning: false,
 timeline: nextTimeline,
+lastResolvedCard: base.currentCard,
 streak: 0,
 roundBank: 0,
 marginActive: false,

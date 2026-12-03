@@ -70,30 +70,30 @@ const digits = String(Math.abs(shownYear))
 
 const borderClass =
 outcome === 'win'
-? 'border-emerald-400 bg-emerald-950/80 text-emerald-200'
+? 'border-emerald-400 bg-emerald-950/90 text-emerald-200'
 : outcome === 'loss'
-? 'border-red-400 bg-red-950/80 text-red-200'
-: 'border-[#E6B85C] bg-[#0D101B] text-[#FDE68A]';
+? 'border-rose-400 bg-rose-950/90 text-rose-200'
+: 'border-[#38BDF8] bg-[#060911] text-[#FDE68A]';
 
 return (
 <div
-className="inline-flex items-center gap-2"
+className="inline-flex items-center gap-3"
 aria-live="polite"
 data-testid="year-odometer"
 >
 {isNeg && (
-<span className="font-mono-num text-4xl font-extrabold text-[#E6B85C]">
+<span className="font-mono-num text-5xl font-extrabold text-[#E6B85C]">
 -
 </span>
 )}
 {digits.map((ch, idx) => (
 <div
 key={idx}
-className={`relative flex h-20 w-16 items-center justify-center overflow-hidden rounded-xl border-2 font-mono-num text-5xl font-extrabold shadow-lg transition-colors duration-200 ${borderClass}`}
+className={`relative flex h-24 w-20 items-center justify-center overflow-hidden rounded-2xl border-3 font-mono-num text-6xl font-extrabold shadow-xl transition-colors duration-200 ${borderClass}`}
 >
 <div
 aria-hidden="true"
-className="pointer-events-none absolute inset-x-0 top-1/2 h-[1px] bg-black/45"
+className="pointer-events-none absolute inset-x-0 top-1/2 h-[2px] bg-black/50"
 />
 <span className="relative z-10 leading-none">
 {ch}

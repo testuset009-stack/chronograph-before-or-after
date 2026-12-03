@@ -1,5 +1,5 @@
-// passive big screen smart tv display for chronograph
-// zero gameplay controls except tv sound and fullscreen
+// fixed 1920x1080 16:9 television stage matching knight tournament
+// scales uniformly inside any viewport with 3% overscan safe margin
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
 Maximize2,
@@ -27,14 +27,17 @@ import { ChronoCanvas } from './ChronoCanvas';
 import { ChronoDialEmblem, PurpleFoxMark } from './FoxLogo';
 import { Odometer } from './Odometer';
 
+const DESIGN_W = 1920;
+const DESIGN_H = 1080;
+const SAFE = 0.97;
+
 interface TvViewProps {
 state: GameState;
 hostIpInfo: { ip: string; port: number } | null;
-compactMode?: boolean;
+onSecretHostOpen?: () => void;
 }
 
-// toggle fullscreen with webkit fallback for smart tv
-// handles android tv browsers cleanly without crashing
+// toggle fullscreen with webkit fallback for android tv
 function toggleTvFullscreen(): void {
 const doc = document as Document & {
 webkitFullscreenElement?: Element | null;
@@ -64,10 +67,17 @@ doc.webkitExitFullscreen();
 export function TvView({
 state,
 hostIpInfo,
-compactMode = false
+onSecretHostOpen
 }: TvViewProps) {
 const t = DICT[state.settings.lang];
+const wrapRef = useRef<HTMLDivElement | null>(null);
+const [stageBox, setStageBox] = useState({
+scale: 0.72,
+left: 0,
+top: 0
+});
 const lastSoundRef = useRef(0);
+const secretTapsRef = useRef<number[]>([]);
 const [soundUnlocked, setSoundUnlocked] = useState(false);
 const [localMuted, setLocalMuted] = useState(false);
 const [isFullscreen, setIsFullscreen] = useState(false);
@@ -79,6 +89,33 @@ seq: number;
 kind: 'none' | 'win' | 'jackpot' | 'loss';
 }>({ seq: 0, kind: 'none' });
 const [shakeKey, setShakeKey] = useState(0);
+
+// compute uniform 16:9 tv scale on container resize
+// matches knight-tournament tvscale.js exact formula
+useEffect(() => {
+const el = wrapRef.current;
+if (!el) return;
+
+function rescale(): void {
+if (!el) return;
+const vw = el.clientWidth || window.innerWidth || DESIGN_W;
+const vh =
+el.clientHeight || window.innerHeight || DESIGN_H;
+const scale = Math.min(vw / DESIGN_W, vh / DESIGN_H) * SAFE;
+const left = (vw - DESIGN_W * scale) / 2;
+const top = (vh - DESIGN_H * scale) / 2;
+setStageBox({ scale, left, top });
+}
+
+rescale();
+const ro = new ResizeObserver(rescale);
+ro.observe(el);
+window.addEventListener('resize', rescale);
+return () => {
+ro.disconnect();
+window.removeEventListener('resize', rescale);
+};
+}, []);
 
 // mirror game status onto body attribute for tests
 useEffect(() => {
@@ -93,7 +130,7 @@ state.status === 'LOBBY'
 document.body.dataset.state = mapped;
 }, [state.status]);
 
-// track browser fullscreen changes for icon toggle
+// track fullscreen state for start button highlight
 useEffect(() => {
 function onFs(): void {
 const doc = document as Document & {
@@ -120,8 +157,7 @@ onFs
 const effectiveMuted =
 localMuted || state.settings.soundMuted;
 
-// sync mute flag and play server sound cues on tv
-// triggers canvas fireworks or shake on outcome
+// play procedural web audio cues and canvas bursts
 useEffect(() => {
 chronoSound.setMuted(effectiveMuted);
 if (
@@ -155,14 +191,13 @@ kind: 'loss'
 }
 }, [state.soundSeq, state.soundCue, effectiveMuted]);
 
-// clear quick screen flash after animation finishes
 useEffect(() => {
 if (flashKind === 'none') return;
 const id = setTimeout(() => setFlashKind('none'), 760);
 return () => clearTimeout(id);
 }, [flashKind]);
 
-// unlock web audio on tv click for smart tv browsers
+// unlock web audio on smart tv waiting screen tap
 function onToggleTvSound(): void {
 chronoSound.unlock();
 if (!soundUnlocked) {
@@ -175,16 +210,44 @@ return;
 setLocalMuted((m) => !m);
 }
 
+// invisible top-right triple tap opens host remote
+// matches knight-tournament secretHostBtn behavior
+function onSecretTap(): void {
+const now = Date.now();
+const recent = secretTapsRef.current.filter(
+(ts) => now - ts < 900
+);
+recent.push(now);
+secretTapsRef.current = recent;
+if (recent.length >= 3 && onSecretHostOpen) {
+secretTapsRef.current = [];
+onSecretHostOpen();
+}
+}
+
 const activeTeam =
 state.teams[state.activeTeamIdx] || state.teams[0];
 
-// compute live corridor label for active or revealing slot
+// reference anchor card shown as current starting point
+const referenceCard = useMemo(() => {
+if (state.lastResolvedCard) {
+return state.lastResolvedCard;
+}
+const anchor = state.timeline.find((c) => c.isAnchor);
+return anchor ? anchor.event : null;
+}, [state.lastResolvedCard, state.timeline]);
+
+// compute corridor text for selected or revealing slot
 const corridorText = useMemo(() => {
 const slotIdx =
 state.phase === 'REVEALING' && state.revealResult
 ? state.revealResult.chosenSlot
 : state.selectedSlot;
-if (slotIdx === null || state.timeline.length === 0) {
+if (
+slotIdx === null ||
+slotIdx < 0 ||
+state.timeline.length === 0
+) {
 return null;
 }
 const b = getSlotBounds(
@@ -210,7 +273,7 @@ state.marginActive,
 t
 ]);
 
-// compute smooth auto-zoom scale and camera pan offset
+// smooth auto-zoom and camera pan inside 1920px track
 const timelineTransform = useMemo(() => {
 const count = state.timeline.length;
 const baseScale =
@@ -219,10 +282,10 @@ count <= 2
 : count === 3
 ? 0.94
 : count === 4
-? 0.86
+? 0.85
 : count === 5
-? 0.78
-: 0.7;
+? 0.76
+: 0.68;
 
 const focusIdx =
 state.phase === 'REVEALING' && state.revealResult
@@ -230,19 +293,16 @@ state.phase === 'REVEALING' && state.revealResult
 : state.selectedSlot;
 
 if (focusIdx === null || focusIdx < 0 || count === 0) {
-return {
-scale: baseScale,
-shiftPx: 0
-};
+return { scale: baseScale, shiftPx: 0 };
 }
 const totalSlots = count + 1;
 const centerIndex = (totalSlots - 1) / 2;
 const delta = centerIndex - focusIdx;
-const stepPx = count <= 2 ? 120 : 155;
-const zoomBoost = count >= 3 ? 0.08 : 0.04;
+const stepPx = count <= 2 ? 120 : 160;
+const zoomBoost = count >= 3 ? 0.07 : 0.03;
 return {
-scale: Math.min(1.06, baseScale + zoomBoost),
-shiftPx: Math.max(-280, Math.min(280, delta * stepPx))
+scale: Math.min(1.04, baseScale + zoomBoost),
+shiftPx: Math.max(-260, Math.min(260, delta * stepPx))
 };
 }, [
 state.timeline.length,
@@ -275,8 +335,36 @@ return [...state.teams].sort((a, b) => b.score - a.score);
 
 return (
 <div
+ref={wrapRef}
+data-testid="tv-viewport-frame"
+className="relative h-full min-h-screen w-full overflow-hidden bg-[#060911]"
+>
+{/* invisible top-right triple tap shortcut to host */}
+{onSecretHostOpen && (
+<button
+type="button"
+aria-hidden="true"
+tabIndex={-1}
+onClick={onSecretTap}
+className="fixed right-0 top-0 z-50 h-[110px] w-[110px] cursor-default opacity-0"
+/>
+)}
+
+{/* fixed 1920x1080 16:9 tv broadcast stage */}
+<div
+id="tvStage"
 key={shakeKey}
-className={`relative flex min-h-screen w-full flex-col overflow-hidden text-[#F8F6F0] ${
+data-testid="tv-stage-16x9"
+style={{
+width: `${DESIGN_W}px`,
+height: `${DESIGN_H}px`,
+position: 'absolute',
+left: `${stageBox.left}px`,
+top: `${stageBox.top}px`,
+transform: `scale(${stageBox.scale})`,
+transformOrigin: 'top left'
+}}
+className={`overflow-hidden rounded-[14px] border-2 border-[#1E293B] bg-[#090D16] text-[#F1F5F9] shadow-2xl ${
 shakeKey > 0 && state.phase === 'RESULT_LOSS'
 ? 'animate-chrono-shake'
 : ''
@@ -291,153 +379,155 @@ frozen={state.timerFrozen}
 {flashKind !== 'none' && (
 <div
 aria-hidden="true"
-className={`animate-flash-fade pointer-events-none fixed inset-0 z-30 ${
+className={`animate-flash-fade pointer-events-none absolute inset-0 z-30 ${
 flashKind === 'win'
 ? 'bg-emerald-400/35'
-: 'bg-red-500/40'
+: 'bg-rose-500/40'
 }`}
 />
 )}
 
-{/* lobby screen: pure smart tv display */}
-{/* only sound unlock and fullscreen buttons allowed */}
+{/* waiting / lobby tv screen matching knight tournament */}
+{/* giant title plaque plus only fullscreen and sound btns */}
 {state.status === 'LOBBY' && (
-<main className="relative z-10 flex flex-1 flex-col justify-between px-8 py-7 lg:px-14 lg:py-9">
+<div className="relative z-10 flex h-full w-full flex-col justify-between p-[28px]">
 <div className="flex items-center justify-between">
-<div className="flex items-center gap-3.5">
+<div className="flex items-center gap-4">
 {state.branding.showPurpleFox && (
-<PurpleFoxMark size={40} />
+<PurpleFoxMark size={52} />
 )}
 <div>
-<div className="text-lg font-semibold tracking-tight text-[#F8F6F0]">
+<div className="text-[24px] font-extrabold tracking-wide text-[#F8FAFC]">
 {state.branding.brandName}
 </div>
-<div className="text-xs text-[#A3A8BD]">
+<div className="text-[16px] font-medium text-[#94A3B8]">
 {state.branding.tagline}
 </div>
 </div>
 </div>
-<div className="font-mono-num text-xs text-[#94A3B8]">
-{state.settings.lang.toUpperCase()}
-</div>
-</div>
-
-<section className="mx-auto grid w-full max-w-6xl items-center gap-12 py-6 lg:grid-cols-[1.2fr_0.8fr]">
-<div className="space-y-7">
-<div className="space-y-3">
-<div className="text-sm font-medium tracking-wide text-[#E6B85C]">
+<div className="rounded-lg border-2 border-[#1E293B] bg-[#131C2E] px-5 py-2 font-mono-num text-[20px] font-extrabold text-[#38BDF8]">
 {t.round} 1–{state.settings.targetRounds} ·{' '}
 {state.teams.length}{' '}
-{state.settings.lang === 'uk' ? 'команди' : 'teams'}
-{state.customCards.length > 0
-? ` · +${state.customCards.length} ${t.customTag}`
-: ''}
+{state.settings.lang === 'uk' ? 'КОМАНДИ' : 'TEAMS'}
 </div>
-<h1 className="font-display text-5xl font-bold leading-[1.05] tracking-tight text-[#F8F6F0] sm:text-6xl lg:text-7xl">
-{t.gameTitle}
-<span className="mt-1 block text-[#E6B85C]">
-{t.gameSubtitle}
-</span>
+</div>
+
+{/* centered knight-tournament style waiting hero */}
+<div className="flex flex-col items-center justify-center gap-8">
+<h1
+className="font-display text-center text-[84px] font-black leading-none tracking-[3px] text-[#F8FAFC]"
+style={{
+textShadow:
+'0 6px 0 #060911, 0 12px 28px rgba(6,9,17,0.75)'
+}}
+>
+{t.gameTitle}{' '}
+<span className="text-[#E6B85C]">{t.gameSubtitle}</span>
 </h1>
-</div>
 
-{/* only two tv browser buttons: sound and fullscreen */}
-<div className="flex flex-wrap items-center gap-4 pt-1">
-<button
-type="button"
-data-testid="tv-sound-btn"
-onClick={onToggleTvSound}
-className={`inline-flex min-h-[54px] cursor-pointer items-center gap-2.5 rounded-xl px-6 py-3.5 text-sm font-bold transition-colors whitespace-nowrap ${
-soundUnlocked && !effectiveMuted
-? 'border border-emerald-400/50 bg-emerald-950/60 text-emerald-200'
-: 'bg-[#E6B85C] text-[#08090E] hover:bg-[#F1C974]'
-}`}
->
-{effectiveMuted ? (
-<VolumeX className="h-5 w-5" />
-) : (
-<Volume2 className="h-5 w-5" />
-)}
-{soundUnlocked && !effectiveMuted
-? t.soundReady
-: t.enableSound}
-</button>
-
-<button
-type="button"
-data-testid="tv-fullscreen-btn"
-onClick={toggleTvFullscreen}
-className="inline-flex min-h-[54px] cursor-pointer items-center gap-2.5 rounded-xl border border-white/20 bg-[#12141F] px-6 py-3.5 text-sm font-semibold text-[#F8F6F0] transition-colors hover:border-[#E6B85C] whitespace-nowrap"
->
-{isFullscreen ? (
-<Minimize2 className="h-4 w-4 text-[#E6B85C]" />
-) : (
-<Maximize2 className="h-4 w-4 text-[#E6B85C]" />
-)}
-{isFullscreen ? t.exitFullscreen : t.fullscreen}
-</button>
-</div>
-
-<div className="border-t border-white/10 pt-5">
-<div className="text-xs font-medium text-[#94A3B8]">
-{t.connectHost}
-</div>
-<div className="mt-1 font-mono-num text-base font-semibold text-[#E6B85C]">
-{hostUrl}
-</div>
-<div className="mt-1.5 text-xs text-[#8087A2]">
-{t.waitingForHost}
-</div>
-</div>
-</div>
-
-<div className="flex flex-col items-center gap-6">
-<ChronoDialEmblem size={compactMode ? 150 : 210} />
-<div className="w-full max-w-sm space-y-2.5">
+{/* central studio plaque with dial and teams */}
+<div className="flex items-center gap-12 rounded-[26px] border-4 border-[#1E293B] bg-[#111827] px-14 py-9 shadow-[0_14px_0_rgba(6,9,17,0.55)]">
+<ChronoDialEmblem size={210} />
+<div className="h-[180px] w-[2px] bg-[#1E293B]" />
+<div className="flex min-w-[440px] flex-col gap-3.5">
 {state.teams.map((tm) => (
 <div
 key={tm.id}
-className="flex items-center justify-between rounded-xl border border-white/10 bg-[#12141F] px-4 py-3"
+className="flex items-center justify-between rounded-xl border-2 border-[#1E293B] bg-[#090D16] px-6 py-3.5"
 >
-<div className="flex items-center gap-3">
+<div className="flex items-center gap-4">
 <span
-className="h-3 w-3 rounded-sm"
+className="h-4 w-4 rounded-sm"
 style={{ backgroundColor: tm.color }}
 />
-<span className="font-semibold text-[#F8F6F0]">
+<span className="text-[26px] font-extrabold text-[#F8FAFC]">
 {tm.name}
 </span>
 </div>
-<div className="flex items-center gap-3 text-xs text-[#A3A8BD]">
-<span>±3 ×{tm.jokers.margin}</span>
-<span aria-hidden="true">·</span>
-<span>❄ ×{tm.jokers.freeze}</span>
-</div>
+<span className="font-mono-num text-[20px] font-bold text-[#94A3B8]">
+±3×{tm.jokers.margin} · ❄×{tm.jokers.freeze}
+</span>
 </div>
 ))}
 </div>
 </div>
-</section>
 
-<div className="text-center text-xs text-[#64748B]">
-{state.branding.brandName} · {t.waitingForHost}
+{/* two giant smart tv remote-friendly buttons only */}
+<div className="flex items-center justify-center gap-9">
+<button
+type="button"
+data-testid="tv-fullscreen-btn"
+onClick={toggleTvFullscreen}
+className={`flex h-[92px] min-w-[440px] cursor-pointer items-center justify-center gap-4 rounded-[18px] border-4 px-9 text-[32px] font-black tracking-[1.5px] shadow-[0_10px_0_rgba(6,9,17,0.65)] transition-transform active:translate-y-1 ${
+isFullscreen
+? 'border-[#34D399] bg-[#065F46] text-white'
+: 'border-[#38BDF8] bg-[#0F172A] text-[#F8FAFC] hover:bg-[#1E293B]'
+}`}
+>
+{isFullscreen ? (
+<Minimize2 className="h-9 w-9" />
+) : (
+<Maximize2 className="h-9 w-9" />
+)}
+{isFullscreen ? t.exitFullscreen : t.fullscreen}
+</button>
+
+<button
+type="button"
+data-testid="tv-sound-btn"
+onClick={onToggleTvSound}
+className={`flex h-[92px] min-w-[440px] cursor-pointer items-center justify-center gap-4 rounded-[18px] border-4 px-9 text-[32px] font-black tracking-[1.5px] shadow-[0_10px_0_rgba(6,9,17,0.65)] transition-transform active:translate-y-1 ${
+effectiveMuted
+? 'border-[#F43F5E] bg-[#4C0519] text-[#FFE4E6]'
+: soundUnlocked
+? 'border-[#34D399] bg-[#065F46] text-white'
+: 'border-[#38BDF8] bg-[#0F172A] text-[#F8FAFC] hover:bg-[#1E293B]'
+}`}
+>
+{effectiveMuted ? (
+<VolumeX className="h-9 w-9" />
+) : (
+<Volume2 className="h-9 w-9" />
+)}
+{effectiveMuted
+? t.soundOff
+: soundUnlocked
+? t.soundReady
+: t.enableSound}
+</button>
 </div>
-</main>
+</div>
+
+{/* bottom broadcast bar with host phone url */}
+<div className="flex items-center justify-between rounded-xl border-2 border-[#1E293B] bg-[#111827] px-7 py-3.5">
+<div className="flex items-center gap-3 text-[22px] font-bold">
+<span className="text-[#94A3B8]">{t.connectHost}:</span>
+<span className="font-mono-num text-[#38BDF8]">
+{hostUrl}
+</span>
+</div>
+<div className="text-[20px] font-bold text-[#E6B85C]">
+{t.waitingForHost}
+</div>
+</div>
+</div>
 )}
 
-{/* active broadcast stage: 100% passive audience view */}
+{/* active 1920x1080 broadcast gameplay stage */}
+{/* strictly passive display driven by host phone */}
 {state.status !== 'LOBBY' && (
-<div className="relative z-10 flex flex-1 flex-col justify-between px-5 py-4 lg:px-10 lg:py-5">
-<header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-3.5">
-<div className="flex items-center gap-3 shrink-0">
+<div className="relative z-10 flex h-full w-full flex-col justify-between p-[24px]">
+{/* top 120px broadcast scoreboard and bank header */}
+<header className="flex h-[116px] items-center justify-between gap-6 rounded-2xl border-2 border-[#1E293B] bg-[#111827] px-6">
+<div className="flex items-center gap-3.5 shrink-0">
 {state.branding.showPurpleFox && (
-<PurpleFoxMark size={32} />
+<PurpleFoxMark size={44} />
 )}
 <div>
-<div className="text-sm font-bold leading-tight text-[#F8F6F0]">
+<div className="text-[20px] font-extrabold leading-tight text-[#F8FAFC]">
 {state.branding.brandName}
 </div>
-<div className="font-mono-num text-xs text-[#E6B85C]">
+<div className="font-mono-num text-[17px] font-bold text-[#38BDF8]">
 {t.round} {state.round}
 {state.settings.targetRounds > 0
 ? ` / ${state.settings.targetRounds}`
@@ -446,30 +536,30 @@ style={{ backgroundColor: tm.color }}
 </div>
 </div>
 
-{/* team score cards with active team spotlight */}
-<div className="flex flex-wrap items-center justify-center gap-3">
+{/* team scoreboard strip */}
+<div className="flex items-center gap-4">
 {state.teams.map((tm, idx) => {
 const isActive = idx === state.activeTeamIdx;
 return (
 <div
 key={tm.id}
-className={`flex items-center gap-4 rounded-xl border px-4 py-2 transition-all duration-200 ${
+className={`flex items-center gap-5 rounded-xl border-2 px-5 py-2.5 transition-all ${
 isActive
-? 'border-[#E6B85C] bg-[#171A2B] shadow-lg shadow-[#E6B85C]/10'
-: 'border-white/10 bg-[#10121C] opacity-75'
+? 'border-[#38BDF8] bg-[#172554] shadow-[0_0_24px_rgba(56,189,248,0.22)]'
+: 'border-[#1E293B] bg-[#090D16] opacity-75'
 }`}
 >
 <div>
-<div className="flex items-center gap-2">
+<div className="flex items-center gap-2.5">
 <span
-className="h-2.5 w-2.5 rounded-sm"
+className="h-3.5 w-3.5 rounded-sm"
 style={{ backgroundColor: tm.color }}
 />
-<span className="text-xs font-semibold text-[#F8F6F0] whitespace-nowrap">
+<span className="text-[20px] font-extrabold text-[#F8FAFC] whitespace-nowrap">
 {tm.name}
 </span>
 </div>
-<div className="mt-0.5 flex items-center gap-2 font-mono-num text-[11px] text-[#94A3B8]">
+<div className="mt-0.5 flex items-center gap-2.5 font-mono-num text-[15px] font-bold text-[#94A3B8]">
 <span
 className={
 tm.jokers.margin > 0
@@ -479,11 +569,11 @@ tm.jokers.margin > 0
 >
 ±3×{tm.jokers.margin}
 </span>
-<span aria-hidden="true">/</span>
+<span>/</span>
 <span
 className={
 tm.jokers.freeze > 0
-? 'text-sky-300'
+? 'text-[#38BDF8]'
 : 'text-white/25'
 }
 >
@@ -491,7 +581,7 @@ tm.jokers.freeze > 0
 </span>
 </div>
 </div>
-<div className="font-mono-num text-2xl font-extrabold text-[#F8F6F0]">
+<div className="font-mono-num text-[38px] font-black leading-none text-[#F8FAFC]">
 {tm.score}
 </div>
 </div>
@@ -499,59 +589,21 @@ tm.jokers.freeze > 0
 })}
 </div>
 
-{/* only local tv sound and fullscreen utility icons */}
-<div className="flex items-center gap-2 shrink-0">
-<button
-type="button"
-tabIndex={-1}
-aria-label={effectiveMuted ? t.soundOff : t.soundOn}
-onClick={(e) => {
-e.currentTarget.blur();
-onToggleTvSound();
-}}
-className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-[#12141F]/80 text-[#E6B85C] hover:border-[#E6B85C]"
->
-{effectiveMuted ? (
-<VolumeX className="h-4 w-4" />
-) : (
-<Volume2 className="h-4 w-4" />
-)}
-</button>
-<button
-type="button"
-tabIndex={-1}
-aria-label={
-isFullscreen ? t.exitFullscreen : t.fullscreen
-}
-onClick={(e) => {
-e.currentTarget.blur();
-toggleTvFullscreen();
-}}
-className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-[#12141F]/80 text-[#CBD5E1] hover:border-[#E6B85C]"
->
-{isFullscreen ? (
-<Minimize2 className="h-4 w-4" />
-) : (
-<Maximize2 className="h-4 w-4" />
-)}
-</button>
-</div>
-</header>
-
-{/* round bank ladder and countdown timer bar */}
-<section className="mx-auto mt-3 flex w-full max-w-5xl flex-col gap-2.5">
-<div className="flex flex-wrap items-center justify-between gap-3">
-<div className="flex items-center gap-2">
-<span className="text-xs font-semibold text-[#94A3B8]">
+{/* bank ladder and big digital timer */}
+<div className="flex items-center gap-5 shrink-0">
+<div className="flex flex-col items-end gap-1.5">
+<div className="flex items-center gap-2.5">
+<span className="text-[16px] font-bold text-[#94A3B8]">
 {t.roundBank}:
 </span>
 <span
 data-testid="tv-round-bank"
-className="font-mono-num text-2xl font-extrabold text-[#E6B85C]"
+className="font-mono-num text-[30px] font-black leading-none text-[#E6B85C]"
 >
 {state.roundBank}
 </span>
-<div className="ml-2 flex items-center gap-1.5">
+</div>
+<div className="flex items-center gap-1.5">
 {BANK_LADDER.slice(1).map((pts, i) => {
 const stepNum = i + 1;
 const reached = state.streak >= stepNum;
@@ -559,12 +611,12 @@ const isNext = state.streak + 1 === stepNum;
 return (
 <div
 key={pts}
-className={`rounded-md border px-2 py-0.5 font-mono-num text-xs font-bold transition-all duration-200 ${
+className={`rounded-md border px-2.5 py-0.5 font-mono-num text-[15px] font-extrabold ${
 reached
-? 'border-[#E6B85C] bg-[#E6B85C] text-[#08090E]'
+? 'border-[#34D399] bg-[#065F46] text-white'
 : isNext
-? 'border-[#E6B85C]/60 bg-[#1B1E2E] text-[#FDE68A]'
-: 'border-white/10 bg-[#10121C] text-[#64748B]'
+? 'border-[#E6B85C] bg-[#1E293B] text-[#FDE68A]'
+: 'border-[#1E293B] bg-[#090D16] text-[#64748B]'
 }`}
 >
 {pts}
@@ -574,48 +626,41 @@ reached
 </div>
 </div>
 
-<div className="flex items-center gap-3">
-{state.marginActive && (
-<span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FDE68A]">
-<Zap className="h-3.5 w-3.5 text-[#E6B85C]" />
-{t.marginActiveLabel}
-</span>
-)}
-{state.timerFrozen ? (
-<span className="inline-flex items-center gap-1.5 font-mono-num text-sm font-bold text-sky-300">
-<Snowflake className="h-4 w-4" />
-{t.frozenLabel}
-</span>
-) : (
-state.settings.timerDuration > 0 && (
-<span
-data-testid="tv-timer"
-className={`font-mono-num text-xl font-extrabold ${
-state.timer <= 5
-? 'text-red-400'
+{/* giant broadcast timer box */}
+<div
+className={`flex h-[76px] min-w-[126px] items-center justify-center rounded-xl border-2 px-4 font-mono-num text-[42px] font-black ${
+state.timerFrozen
+? 'border-[#38BDF8] bg-[#0C2D48] text-[#7DD3FC]'
+: state.timer <= 5
+? 'border-[#F43F5E] bg-[#4C0519] text-[#FDA4AF]'
 : state.timer <= 8
-? 'text-amber-300'
-: 'text-[#F8F6F0]'
+? 'border-[#F59E0B] bg-[#451A03] text-[#FDE68A]'
+: 'border-[#1E293B] bg-[#090D16] text-[#F8FAFC]'
 }`}
 >
-{state.timer}s
-</span>
-)
+{state.timerFrozen ? (
+<Snowflake className="h-10 w-10" />
+) : state.settings.timerDuration > 0 ? (
+<span data-testid="tv-timer">{state.timer}s</span>
+) : (
+<span>∞</span>
 )}
 </div>
 </div>
+</header>
 
+{/* sleek full-width timer bar */}
 {state.settings.timerDuration > 0 && (
-<div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+<div className="mt-2 h-[8px] w-full overflow-hidden rounded-full bg-[#1E293B]">
 <div
 className={`h-full origin-left transition-transform duration-700 ease-linear ${
 state.timerFrozen
-? 'bg-sky-400'
+? 'bg-[#38BDF8]'
 : state.timer <= 5
-? 'bg-red-500'
+? 'bg-[#F43F5E]'
 : state.timer <= 8
-? 'bg-amber-400'
-: 'bg-[#E6B85C]'
+? 'bg-[#F59E0B]'
+: 'bg-[#10B981]'
 }`}
 style={{
 transform: `scaleX(${state.timerFrozen ? 1 : timerRatio})`
@@ -623,53 +668,72 @@ transform: `scaleX(${state.timerFrozen ? 1 : timerRatio})`
 />
 </div>
 )}
-</section>
 
-{/* central focal stage: mystery card or odometer reveal */}
-<main className="my-auto flex flex-col items-center justify-center gap-6 py-4">
+{/* center event & odometer showcase arena */}
+<main className="flex flex-1 flex-col items-center justify-center gap-6 py-3">
 {state.currentCard && (
-<div className="animate-card-drop flex w-full max-w-3xl flex-col items-center rounded-2xl border border-white/15 bg-[#12141F] px-7 py-5 text-center shadow-2xl">
+<div className="animate-card-drop flex w-[1340px] flex-col items-center rounded-[22px] border-2 border-[#2563EB]/60 bg-[#111827] px-12 py-7 text-center shadow-[0_14px_36px_rgba(6,9,17,0.75)]">
+{/* top meta row: reference anchor and active jokers */}
+<div className="mb-3 flex flex-wrap items-center justify-center gap-5 text-[20px] font-bold">
+{referenceCard && (
+<span className="text-[#94A3B8]">
+{t.referencePoint}:{' '}
+<strong className="font-mono-num text-[#38BDF8]">
+{referenceCard.year}
+</strong>{' '}
+— {getCardTitle(referenceCard, state.settings.lang)}
+</span>
+)}
+{state.marginActive && (
+<span className="inline-flex items-center gap-1.5 text-[#FDE68A]">
+<Zap className="h-5 w-5 text-[#E6B85C]" />
+{t.marginActiveLabel}
+</span>
+)}
+{state.timerFrozen && (
+<span className="inline-flex items-center gap-1.5 text-[#7DD3FC]">
+<Snowflake className="h-5 w-5" />
+{t.frozenLabel}
+</span>
+)}
+</div>
+
+{/* corridor readout when slot selected */}
 {corridorText &&
 (state.phase === 'PLACING' ||
 state.phase === 'REVEALING') && (
-<div className="mb-2.5 flex items-center gap-2 text-sm font-semibold text-[#E6B85C]">
-<span>
+<div className="mb-2 text-[24px] font-extrabold text-[#E6B85C]">
 {t.targetCorridor}: {corridorText}
-</span>
-{state.marginActive && (
-<span className="font-mono-num text-xs text-emerald-300">
-(±{TIME_MARGIN_YEARS})
-</span>
-)}
+{state.marginActive
+? ` (±${TIME_MARGIN_YEARS})`
+: ''}
 </div>
 )}
 
-<div className="text-xs font-medium text-[#94A3B8]">
-{activeTeam.name}
-{state.currentCard.isCustom
-? ` · ${t.customTag}`
-: ''}
-</div>
+{/* giant 10-foot readable event title */}
 <h2
 data-testid="tv-current-card-title"
-className="font-display mt-1 text-2xl font-bold leading-snug text-[#F8F6F0] sm:text-3xl lg:text-4xl"
+className="font-display max-w-[1220px] text-[48px] font-bold leading-[1.15] text-[#F8FAFC]"
 >
 {getCardTitle(state.currentCard, state.settings.lang)}
 </h2>
 
 {state.phase === 'PLACING' && (
-<div className="mt-4 flex flex-col items-center gap-1.5">
-<div className="rounded-xl border-2 border-[#E6B85C]/65 bg-[#0A0C14] px-6 py-2 font-mono-num text-4xl font-extrabold tracking-widest text-[#E6B85C]">
+<div className="mt-5 flex items-center gap-6">
+<div className="rounded-2xl border-3 border-[#E6B85C] bg-[#060911] px-10 py-3 font-mono-num text-[52px] font-black leading-none tracking-[8px] text-[#E6B85C]">
 ???
 </div>
-<div className="text-xs text-[#94A3B8]">
+<div className="text-left text-[22px] font-semibold text-[#94A3B8]">
+<div>{activeTeam.name}</div>
+<div className="text-[18px] text-[#64748B]">
 {t.mysteryHint}
+</div>
 </div>
 </div>
 )}
 
 {state.phase === 'REVEALING' && state.revealResult && (
-<div className="mt-4">
+<div className="mt-5">
 <Odometer
 startYear={state.revealResult.odometerStartYear}
 targetYear={state.revealResult.card.year}
@@ -680,14 +744,14 @@ outcome="spinning"
 )}
 
 {state.phase === 'RESULT_WIN' && state.revealResult && (
-<div className="mt-4 flex flex-col items-center gap-3">
+<div className="mt-5 flex flex-col items-center gap-3">
 <Odometer
 startYear={state.revealResult.card.year}
 targetYear={state.revealResult.card.year}
 spinning={false}
 outcome="win"
 />
-<div className="text-lg font-bold text-emerald-300">
+<div className="text-[28px] font-black text-[#34D399]">
 {state.revealResult.autoBanked
 ? `${t.jackpotTitle} · ${t.jackpotSub}`
 : `${t.hitTitle} · ${t.roundBank}: ${state.roundBank} ${t.pts}`}
@@ -696,7 +760,7 @@ outcome="win"
 state.revealResult.card,
 state.settings.lang
 ) && (
-<p className="max-w-2xl text-sm leading-relaxed text-[#CBD5E1]">
+<p className="max-w-[1140px] text-[22px] leading-snug text-[#CBD5E1]">
 {getCardFact(
 state.revealResult.card,
 state.settings.lang
@@ -707,7 +771,7 @@ state.settings.lang
 )}
 
 {state.phase === 'RESULT_LOSS' && state.revealResult && (
-<div className="mt-4 flex flex-col items-center gap-3">
+<div className="mt-5 flex flex-col items-center gap-3">
 <Odometer
 startYear={state.revealResult.card.year}
 targetYear={state.revealResult.card.year}
@@ -716,7 +780,7 @@ outcome="loss"
 />
 <div
 data-testid="tv-loss-banner"
-className="text-lg font-bold text-red-400"
+className="text-[28px] font-black text-[#FB7185]"
 >
 {state.revealResult.timedOut
 ? t.timeOutTitle
@@ -730,7 +794,7 @@ className="text-lg font-bold text-red-400"
 state.revealResult.card,
 state.settings.lang
 ) && (
-<p className="max-w-2xl text-sm leading-relaxed text-[#CBD5E1]">
+<p className="max-w-[1140px] text-[22px] leading-snug text-[#CBD5E1]">
 {getCardFact(
 state.revealResult.card,
 state.settings.lang
@@ -742,16 +806,16 @@ state.settings.lang
 </div>
 )}
 
-{/* living horizontal timeline axis: passive visual only */}
-<div className="relative flex w-full items-center justify-center overflow-hidden py-6">
+{/* living 1860px horizontal timeline track */}
+<div className="relative flex h-[280px] w-full items-center justify-center overflow-hidden">
 <div
 aria-hidden="true"
-className="pointer-events-none absolute inset-x-6 top-1/2 h-[2px] -translate-y-1/2 bg-gradient-to-r from-transparent via-[#E6B85C]/55 to-transparent"
+className="pointer-events-none absolute inset-x-10 top-1/2 h-[3px] -translate-y-1/2 bg-gradient-to-r from-transparent via-[#38BDF8]/65 to-transparent"
 />
 
 <div
 data-testid="tv-timeline"
-className="relative z-10 flex items-center justify-center gap-3 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
+className="relative z-10 flex items-center justify-center gap-4 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
 style={{
 transform: `translate3d(${timelineTransform.shiftPx}px, 0, 0) scale(${timelineTransform.scale})`
 }}
@@ -768,23 +832,23 @@ state.phase === 'REVEALING');
 return (
 <div
 key={`seg-${slotIdx}`}
-className="flex items-center gap-3"
+className="flex items-center gap-4"
 >
 {state.phase !== 'RESULT_WIN' &&
 state.phase !== 'RESULT_LOSS' && (
 <div
 data-testid={`tv-slot-${slotIdx + 1}`}
-className={`flex flex-col items-center justify-center rounded-xl border-2 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+className={`flex flex-col items-center justify-center rounded-2xl border-3 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
 isSelected
-? 'animate-slot-pulse h-36 w-36 border-[#E6B85C] bg-[#1C1F33] text-[#FDE68A]'
-: 'h-24 w-14 border-dashed border-white/25 bg-[#101320]/90 text-[#94A3B8]'
+? 'animate-slot-pulse h-[210px] w-[200px] border-[#E6B85C] bg-[#172554] text-[#FDE68A]'
+: 'h-[150px] w-[76px] border-dashed border-[#38BDF8]/40 bg-[#0F172A]/95 text-[#94A3B8]'
 }`}
 >
-<span className="font-mono-num text-xl font-extrabold">
+<span className="font-mono-num text-[34px] font-black">
 {slotIdx + 1}
 </span>
 {isSelected && (
-<span className="mt-1 px-2 text-center text-[11px] font-semibold leading-tight text-[#FDE68A]">
+<span className="mt-2 px-3 text-center text-[17px] font-bold leading-tight text-[#FDE68A]">
 {corridorText}
 </span>
 )}
@@ -793,25 +857,27 @@ isSelected
 
 {cardAfter && (
 <article
-className={`flex h-40 w-44 shrink-0 flex-col justify-between rounded-2xl border p-4 shadow-xl transition-all duration-500 ${
+className={`flex h-[216px] w-[250px] shrink-0 flex-col justify-between rounded-2xl border-2 p-5 shadow-2xl transition-all duration-500 ${
 cardAfter.justPlaced
 ? cardAfter.placedCorrectly
-? 'border-emerald-400 bg-emerald-950/60'
-: 'border-red-400 bg-red-950/60'
-: 'border-white/15 bg-[#12141F]'
+? 'border-[#34D399] bg-[#064E3B]/80'
+: 'border-[#F43F5E] bg-[#4C0519]/80'
+: cardAfter.isAnchor
+? 'border-[#38BDF8] bg-[#131C2E]'
+: 'border-[#1E293B] bg-[#111827]'
 }`}
 >
 <div className="flex items-center justify-between">
-<span className="font-mono-num text-2xl font-extrabold text-[#E6B85C]">
+<span className="font-mono-num text-[38px] font-black leading-none text-[#E6B85C]">
 {cardAfter.event.year}
 </span>
 {cardAfter.isAnchor && (
-<span className="text-[10px] font-semibold text-[#94A3B8]">
+<span className="text-[13px] font-extrabold uppercase tracking-wider text-[#38BDF8]">
 {t.anchorTag}
 </span>
 )}
 </div>
-<div className="line-clamp-3 text-sm font-semibold leading-snug text-[#F8F6F0]">
+<div className="line-clamp-3 text-[20px] font-bold leading-snug text-[#F8FAFC]">
 {getCardTitle(
 cardAfter.event,
 state.settings.lang
@@ -827,18 +893,20 @@ state.settings.lang
 </div>
 </main>
 
-<footer className="flex items-center justify-between text-xs text-[#8087A2]">
+{/* compact 56px bottom broadcast footer strip */}
+<footer className="flex h-[54px] items-center justify-between rounded-xl border-2 border-[#1E293B] bg-[#111827] px-6 text-[19px] font-bold text-[#94A3B8]">
 <div>
 {t.activeTurn}:{' '}
-<span className="font-semibold text-[#F8F6F0]">
-{activeTeam.name}
-</span>
+<span className="text-[#F8FAFC]">{activeTeam.name}</span>
 </div>
-<div>
+<div className="font-mono-num text-[#38BDF8]">
 {state.streak} / {MAX_CHAIN}{' '}
 {state.settings.lang === 'uk'
-? 'у поточній серії'
-: 'in current chain'}
+? 'У ПОТОЧНІЙ СЕРІЇ'
+: 'IN CURRENT CHAIN'}
+</div>
+<div className="font-mono-num text-[17px]">
+{effectiveMuted ? t.tvSoundOff : t.tvSoundOn}
 </div>
 </footer>
 </div>
@@ -846,12 +914,12 @@ state.settings.lang
 
 {/* passive pause overlay controlled from host phone */}
 {state.status === 'PAUSED' && (
-<div className="fixed inset-0 z-40 flex items-center justify-center bg-[#08090E]/85 p-6">
-<div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#12141F] p-8 text-center shadow-2xl">
-<h2 className="font-display text-4xl font-bold text-[#F8F6F0]">
+<div className="absolute inset-0 z-40 flex items-center justify-center bg-[#060911]/88 p-8">
+<div className="w-[720px] rounded-[24px] border-4 border-[#38BDF8] bg-[#111827] p-12 text-center shadow-2xl">
+<h2 className="font-display text-[64px] font-black text-[#F8FAFC]">
 {t.paused}
 </h2>
-<p className="mt-3 text-sm text-[#94A3B8]">
+<p className="mt-4 text-[24px] font-semibold text-[#94A3B8]">
 {t.waitingForHost}
 </p>
 </div>
@@ -860,58 +928,59 @@ state.settings.lang
 
 {/* passive final podium controlled from host phone */}
 {state.status === 'GAME_OVER' && (
-<div className="fixed inset-0 z-40 flex items-center justify-center bg-[#08090E]/88 p-6">
-<div className="w-full max-w-lg rounded-2xl border border-[#E6B85C]/50 bg-[#12141F] p-8 text-center shadow-2xl">
-<div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E6B85C]/15 text-[#E6B85C]">
-<Trophy className="h-7 w-7" />
+<div className="absolute inset-0 z-40 flex items-center justify-center bg-[#060911]/90 p-8">
+<div className="w-[920px] rounded-[26px] border-4 border-[#E6B85C] bg-[#111827] p-12 text-center shadow-2xl">
+<div className="mx-auto flex h-20 w-20 items-center justify-center rounded-2xl bg-[#E6B85C]/15 text-[#E6B85C]">
+<Trophy className="h-12 w-12" />
 </div>
-<h2 className="font-display mt-4 text-4xl font-bold text-[#F8F6F0]">
+<h2 className="font-display mt-5 text-[62px] font-black leading-none text-[#F8FAFC]">
 {t.gameOver}
 </h2>
-<p className="mt-1 text-sm text-[#E6B85C]">
+<p className="mt-3 text-[28px] font-bold text-[#E6B85C]">
 {t.winner}: {sortedWinners[0]?.name}
 </p>
 
-<div className="mt-6 space-y-2.5 text-left">
+<div className="mt-8 space-y-3.5 text-left">
 {sortedWinners.map((tm, idx) => (
 <div
 key={tm.id}
-className={`flex items-center justify-between rounded-xl border px-4 py-3 ${
+className={`flex items-center justify-between rounded-2xl border-2 px-7 py-4 ${
 idx === 0
-? 'border-[#E6B85C] bg-[#1C1F33]'
-: 'border-white/10 bg-[#10121C]'
+? 'border-[#E6B85C] bg-[#172554]'
+: 'border-[#1E293B] bg-[#090D16]'
 }`}
 >
-<div className="flex items-center gap-3">
-<span className="font-mono-num text-sm font-bold text-[#94A3B8]">
+<div className="flex items-center gap-5">
+<span className="font-mono-num text-[26px] font-black text-[#94A3B8]">
 #{idx + 1}
 </span>
 <span
-className="h-3 w-3 rounded-sm"
+className="h-4 w-4 rounded-sm"
 style={{ backgroundColor: tm.color }}
 />
 <div>
-<div className="font-semibold text-[#F8F6F0]">
+<div className="text-[28px] font-extrabold text-[#F8FAFC]">
 {tm.name}
 </div>
-<div className="text-xs text-[#94A3B8]">
+<div className="text-[17px] font-semibold text-[#94A3B8]">
 {t.bestStreak}: {tm.bestStreak}/{MAX_CHAIN}
 </div>
 </div>
 </div>
-<div className="font-mono-num text-2xl font-extrabold text-[#E6B85C]">
+<div className="font-mono-num text-[42px] font-black text-[#E6B85C]">
 {tm.score}
 </div>
 </div>
 ))}
 </div>
 
-<p className="mt-6 text-xs text-[#94A3B8]">
+<p className="mt-8 text-[20px] font-semibold text-[#94A3B8]">
 {t.waitingForHost}
 </p>
 </div>
 </div>
 )}
+</div>
 </div>
 );
 }

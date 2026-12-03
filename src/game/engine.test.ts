@@ -296,3 +296,47 @@ assert.equal(st.timerRunning, false);
 assert.equal(st.timer, 22);
 });
 
+test('next turn uses previous question answer as new anchor reference point', () => {
+let st = createInitialState();
+st = applyGameAction(st, { type: 'start_game' }, () => 0);
+const prevAnswer = makeEvent('prev-ans', 1999);
+st = {
+...st,
+timeline: [{ event: makeEvent('orig-anc', 1990), isAnchor: true }],
+currentCard: prevAnswer,
+phase: 'PLACING'
+};
+
+// team 1 guesses right and banks points
+st = applyGameAction(st, { type: 'select_slot', slot: 1 });
+st = applyGameAction(st, { type: 'reveal_year' });
+st = applyGameAction(st, { type: 'complete_reveal' });
+assert.equal(st.lastResolvedCard?.id, 'prev-ans');
+
+st = applyGameAction(st, { type: 'bank_points' }, () => 0);
+// team 2 starts with 1999 (answer to previous question) as anchor!
+assert.equal(st.activeTeamIdx, 1);
+assert.equal(st.timeline.length, 1);
+assert.equal(st.timeline[0].isAnchor, true);
+assert.equal(st.timeline[0].event.id, 'prev-ans');
+assert.equal(st.timeline[0].event.year, 1999);
+
+// even if team 2 misses, team 1 next turn anchors on team 2 answer
+const missAnswer = makeEvent('miss-ans', 2015);
+st = {
+...st,
+currentCard: missAnswer,
+phase: 'PLACING'
+};
+st = applyGameAction(st, { type: 'select_slot', slot: 0 });
+st = applyGameAction(st, { type: 'reveal_year' });
+st = applyGameAction(st, { type: 'complete_reveal' });
+assert.equal(st.phase, 'RESULT_LOSS');
+
+st = applyGameAction(st, { type: 'next_team' }, () => 0);
+assert.equal(st.timeline.length, 1);
+assert.equal(st.timeline[0].event.id, 'miss-ans');
+assert.equal(st.timeline[0].event.year, 2015);
+});
+
+

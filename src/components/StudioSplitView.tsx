@@ -1,5 +1,5 @@
-// debug studio split showing passive tv beside host remote
-// used strictly for single-screen development and testing
+// debug split showing 16:9 scaled tv beside phone remote
+// lets developer test host and tv together on one screen
 import { GameAction, GameState } from '../game/types';
 import { HostView } from './HostView';
 import { TvView } from './TvView';
@@ -18,20 +18,17 @@ sendAction,
 hostIpInfo
 }: StudioSplitViewProps) {
 return (
-<div className="grid min-h-screen w-full grid-cols-1 bg-[#08090E] xl:grid-cols-[1fr_420px]">
-<div className="relative flex flex-col overflow-hidden border-b border-white/10 xl:border-b-0 xl:border-r">
-<TvView
-state={state}
-hostIpInfo={hostIpInfo}
-compactMode={true}
-/>
+<div className="grid h-[calc(100vh-38px)] w-full grid-cols-1 bg-[#060911] xl:grid-cols-[1fr_430px]">
+<div className="relative h-full w-full overflow-hidden border-b border-[#1E293B] xl:border-b-0 xl:border-r">
+<TvView state={state} hostIpInfo={hostIpInfo} />
 </div>
 
-<div className="h-screen overflow-y-auto bg-[#0A0C14]">
+<div className="h-full overflow-y-auto bg-[#090D16]">
 <HostView
 state={state}
 connected={connected}
 sendAction={sendAction}
+hostIpInfo={hostIpInfo}
 embedded={true}
 />
 </div>

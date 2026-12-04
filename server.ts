@@ -233,6 +233,20 @@ dispatchServerAction(msg.action as GameAction);
 
 // starterkit-compatible rest state endpoint
 // lets polling clients read authoritative state
+// serve scripted 75s hd demo on /demo
+// keeps standalone canvas recorder page
+app.get('/demo', (_req, res) => {
+res.sendFile(
+path.join(__dirname, 'public', 'demo.html')
+);
+});
+
+app.get('/demo.js', (_req, res) => {
+res.sendFile(
+path.join(__dirname, 'public', 'demo.js')
+);
+});
+
 app.get('/api/state', (_req, res) => {
 res.json(gameState);
 });

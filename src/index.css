@@ -26,6 +26,88 @@ font-family: var(--font-mono);
 font-variant-numeric: tabular-nums;
 }
 
+/* running purple fox logo animations from site-fox */
+/* lets tail spill outside viewbox and pins limb pivots */
+.fox {
+overflow: visible;
+}
+
+.fox .fox-eye-closed {
+opacity: 0;
+}
+
+.fox .fox-tail {
+transform-box: view-box;
+transform-origin: 74px 78px;
+}
+
+.fox .fox-leg-fl,
+.fox .fox-leg-fr,
+.fox .fox-leg-bl,
+.fox .fox-leg-br {
+transform-box: fill-box;
+transform-origin: 50% 0%;
+}
+
+.fox .fox-head {
+transform-box: fill-box;
+transform-origin: 12% 95%;
+}
+
+.fox .fox-body,
+.fox .fox-belly {
+transform-box: fill-box;
+transform-origin: 50% 100%;
+}
+
+.fox[data-pose="running"] .fox-leg-fl,
+.fox[data-pose="running"] .fox-leg-br {
+animation: fox-leg-a 0.42s ease-in-out infinite;
+}
+
+.fox[data-pose="running"] .fox-leg-fr,
+.fox[data-pose="running"] .fox-leg-bl {
+animation: fox-leg-b 0.42s ease-in-out infinite;
+}
+
+.fox[data-pose="running"] .fox-body,
+.fox[data-pose="running"] .fox-belly {
+animation: fox-run-bounce 0.42s ease-in-out infinite;
+}
+
+.fox[data-pose="running"] .fox-tail {
+animation: fox-run-tail 0.42s ease-in-out infinite;
+}
+
+.fox[data-pose="running"] .fox-head {
+animation: fox-run-head 0.42s ease-in-out infinite;
+}
+
+@keyframes fox-leg-a {
+0%, 100% { transform: rotate(34deg); }
+50% { transform: rotate(-30deg); }
+}
+
+@keyframes fox-leg-b {
+0%, 100% { transform: rotate(-30deg); }
+50% { transform: rotate(34deg); }
+}
+
+@keyframes fox-run-bounce {
+0%, 100% { transform: translateY(0); }
+50% { transform: translateY(-4px); }
+}
+
+@keyframes fox-run-tail {
+0%, 100% { transform: rotate(-8deg); }
+50% { transform: rotate(10deg); }
+}
+
+@keyframes fox-run-head {
+0%, 100% { transform: rotate(2deg); }
+50% { transform: rotate(-3deg); }
+}
+
 /* spring shake when team misses corridor */
 /* short decay so screen stays readable */
 @keyframes chrono-shake {
@@ -42,21 +124,20 @@ font-variant-numeric: tabular-nums;
 animation: chrono-shake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
-/* soft pulse for classic active slot */
-/* draws audience gaze to chosen gap */
+/* compositor-only pulse for classic active slot */
+/* uses sky-blue glow without yellow */
 @keyframes slot-pulse {
 0%, 100% {
-box-shadow: 0 0 0 0 rgba(230, 184, 92, 0.45);
-border-color: rgba(230, 184, 92, 0.95);
+transform: translate3d(0, 0, 0) scale(1);
 }
 50% {
-box-shadow: 0 0 28px 4px rgba(230, 184, 92, 0.25);
-border-color: rgba(251, 217, 139, 1);
+transform: translate3d(0, -5px, 0) scale(1.025);
 }
 }
 
 .animate-slot-pulse {
 animation: slot-pulse 1.5s ease-in-out infinite;
+will-change: transform;
 }
 
 /* card entrance spring feel */
@@ -79,7 +160,7 @@ animation: card-drop 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
 /* subtle win flash overlay */
 /* fades fast after hit confirmation */
 @keyframes flash-fade {
-0% { opacity: 0.48; }
+0% { opacity: 0.45; }
 100% { opacity: 0; }
 }
 
@@ -176,7 +257,7 @@ transform: scaleX(1.35);
 animation: neon-beam-pulse 1.1s ease-in-out infinite;
 }
 
-/* kinetic card drop onto neon timeline */
+/* kinetic card drop onto timeline */
 /* punchy spring landing on reveal finish */
 @keyframes neon-card-land {
 0% {
@@ -197,7 +278,7 @@ transform: translate3d(0, 0, 0) scale(1);
 animation: neon-card-land 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* slow holographic ring orbit spin */
+/* slow holographic ring and cogwheel spin */
 /* gpu-only transform rotation */
 @keyframes neon-orbit-spin {
 from { transform: rotate(0deg); }
@@ -208,7 +289,21 @@ to { transform: rotate(360deg); }
 animation: neon-orbit-spin 8s linear infinite;
 }
 
+.animate-gear-spin {
+animation: neon-orbit-spin 14s linear infinite;
+}
+
+@keyframes gear-spin-rev {
+from { transform: rotate(360deg); }
+to { transform: rotate(0deg); }
+}
+
+.animate-gear-rev {
+animation: gear-spin-rev 18s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+.fox[data-pose="running"] .fox-part,
 .animate-chrono-shake,
 .animate-slot-pulse,
 .animate-card-drop,
@@ -219,7 +314,9 @@ animation: neon-orbit-spin 8s linear infinite;
 .animate-neon-lock,
 .animate-neon-beam,
 .animate-neon-land,
-.animate-neon-spin {
+.animate-neon-spin,
+.animate-gear-spin,
+.animate-gear-rev {
 animation: none !important;
 transition: none !important;
 }

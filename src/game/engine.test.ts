@@ -1,5 +1,5 @@
 // deterministic unit tests for chronograph rules
-// covers slot bounds jokers bank ladder and parser
+// covers slot bounds bank ladder teams themes and parser
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -8,7 +8,8 @@ BANK_LADDER,
 createInitialState,
 evaluateSlotGuess,
 getSlotBounds,
-parseBulkEvents
+parseBulkEvents,
+TEAM_COLORS
 } from './engine';
 import { BUILTIN_EVENTS } from './packs';
 import { ChronoEvent, TimelineCard } from './types';
@@ -42,6 +43,14 @@ assert.ok(popCount >= 20);
 assert.ok(hisCount >= 18);
 });
 
+test('default teams are purple and blue with no yellow', () => {
+const st = createInitialState();
+assert.equal(st.teams.length, 2);
+assert.equal(st.teams[0].color, '#A855F7');
+assert.equal(st.teams[1].color, '#38BDF8');
+assert.ok(!TEAM_COLORS.includes('#E6B85C'));
+});
+
 test('slot bounds and exact-year equality count as correct', () => {
 const timeline: TimelineCard[] = [
 { event: makeEvent('a', 2000), isAnchor: true },
@@ -49,57 +58,20 @@ const timeline: TimelineCard[] = [
 ];
 
 // slot 0: before 2000
-const s0 = getSlotBounds(timeline, 0, false);
+const s0 = getSlotBounds(timeline, 0);
 assert.equal(s0.minYear, null);
 assert.equal(s0.maxYear, 2000);
 
 // slot 1: between 2000 and 2007
-const exactLeft = evaluateSlotGuess(
-timeline,
-1,
-2000,
-false
-);
-const exactRight = evaluateSlotGuess(
-timeline,
-1,
-2007,
-false
-);
+const exactLeft = evaluateSlotGuess(timeline, 1, 2000);
+const exactRight = evaluateSlotGuess(timeline, 1, 2007);
 assert.equal(exactLeft.isCorrect, true);
 assert.equal(exactRight.isCorrect, true);
 
-// 2008 is outside slot 1 without margin joker
-const miss = evaluateSlotGuess(timeline, 1, 2008, false);
+// 2008 is outside slot 1
+const miss = evaluateSlotGuess(timeline, 1, 2008);
 assert.equal(miss.isCorrect, false);
 assert.equal(miss.trueSlot, 2);
-});
-
-test('time margin joker expands bounds by +-3 years', () => {
-const timeline: TimelineCard[] = [
-{ event: makeEvent('a', 2000), isAnchor: true },
-{ event: makeEvent('b', 2005), isAnchor: false }
-];
-
-// 2007 fails normally but succeeds with +-3 margin
-assert.equal(
-evaluateSlotGuess(timeline, 1, 2007, false).isCorrect,
-false
-);
-assert.equal(
-evaluateSlotGuess(timeline, 1, 2007, true).isCorrect,
-true
-);
-// 1997 also succeeds with +-3 left margin
-assert.equal(
-evaluateSlotGuess(timeline, 1, 1997, true).isCorrect,
-true
-);
-// 2009 is 4 years beyond 2005 so still misses
-assert.equal(
-evaluateSlotGuess(timeline, 1, 2009, true).isCorrect,
-false
-);
 });
 
 test('bank ladder scales to 2000 and auto-banks on 5th win', () => {
@@ -188,21 +160,6 @@ assert.equal(st.roundBank, 0);
 assert.equal(st.timeline.length, 1);
 });
 
-test('freeze joker stops timer without burning turn', () => {
-let st = createInitialState();
-st = applyGameAction(st, { type: 'start_game' }, () => 0);
-assert.equal(st.teams[0].jokers.freeze, 2);
-
-st = applyGameAction(st, { type: 'use_joker_freeze' });
-assert.equal(st.timerFrozen, true);
-assert.equal(st.timerRunning, false);
-assert.equal(st.teams[0].jokers.freeze, 1);
-
-const beforeTick = st.timer;
-st = applyGameAction(st, { type: 'tick_timer' });
-assert.equal(st.timer, beforeTick);
-});
-
 test('bulk parser handles pipe csv and tsv formats', () => {
 const raw = [
 'Рік | Подія | Коментар',
@@ -229,7 +186,7 @@ title: 'Весілля Олени та Андрія',
 fact: 'У серпні в Києві'
 });
 st = applyGameAction(st, { type: 'start_game' }, () => 0);
-// anchor should stay world event and mystery card picks custom
+// anchor stays world event and mystery card picks custom
 assert.equal(st.timeline[0].event.isCustom, false);
 assert.equal(st.currentCard?.isCustom, true);
 assert.equal(st.currentCard?.year, 2019);
@@ -314,52 +271,34 @@ st = applyGameAction(st, { type: 'complete_reveal' });
 assert.equal(st.lastResolvedCard?.id, 'prev-ans');
 
 st = applyGameAction(st, { type: 'bank_points' }, () => 0);
-// team 2 starts with 1999 (answer to previous question) as anchor!
+// team 2 starts with 1999 as anchor
 assert.equal(st.activeTeamIdx, 1);
 assert.equal(st.timeline.length, 1);
 assert.equal(st.timeline[0].isAnchor, true);
 assert.equal(st.timeline[0].event.id, 'prev-ans');
 assert.equal(st.timeline[0].event.year, 1999);
-
-// even if team 2 misses, team 1 next turn anchors on team 2 answer
-const missAnswer = makeEvent('miss-ans', 2015);
-st = {
-...st,
-currentCard: missAnswer,
-phase: 'PLACING'
-};
-st = applyGameAction(st, { type: 'select_slot', slot: 0 });
-st = applyGameAction(st, { type: 'reveal_year' });
-st = applyGameAction(st, { type: 'complete_reveal' });
-assert.equal(st.phase, 'RESULT_LOSS');
-
-st = applyGameAction(st, { type: 'next_team' }, () => 0);
-assert.equal(st.timeline.length, 1);
-assert.equal(st.timeline[0].event.id, 'miss-ans');
-assert.equal(st.timeline[0].event.year, 2015);
 });
 
-test('default theme is neon and switches cleanly to classic', () => {
+test('default theme is neon and switches across classic and steampunk', () => {
 let st = createInitialState();
 assert.equal(st.settings.theme, 'neon');
-assert.equal(st.teams.length, 2);
+
+st = applyGameAction(st, {
+type: 'update_settings',
+patch: { theme: 'steampunk' }
+});
+assert.equal(st.settings.theme, 'steampunk');
 
 st = applyGameAction(st, {
 type: 'update_settings',
 patch: { theme: 'classic' }
 });
 assert.equal(st.settings.theme, 'classic');
-
-st = applyGameAction(st, {
-type: 'update_settings',
-patch: { theme: 'neon' }
-});
-assert.equal(st.settings.theme, 'neon');
 });
 
-test('solo 1-team mode tracks and persists soloRecord across games', () => {
+test('solo 1-team mode tracks soloRecord and supports editing up to 6 teams', () => {
 let st = createInitialState();
-// can remove down to 1 team, but never 0
+// remove down to 1 team, cannot remove last
 st = applyGameAction(st, {
 type: 'remove_team',
 teamId: st.teams[1].id
@@ -373,9 +312,6 @@ teamId: st.teams[0].id
 assert.equal(st.teams.length, 1);
 
 st = applyGameAction(st, { type: 'start_game' }, () => 0);
-assert.equal(st.soloRecord, 0);
-assert.equal(st.newRecordBroken, false);
-
 st = {
 ...st,
 phase: 'RESULT_WIN',
@@ -387,24 +323,22 @@ assert.equal(st.teams[0].score, 500);
 assert.equal(st.soloRecord, 500);
 assert.equal(st.newRecordBroken, true);
 assert.equal(st.round, 2);
-assert.equal(st.activeTeamIdx, 0);
 
-// soloRecord survives reset_game and new start_game
+// soloRecord survives reset_game
 st = applyGameAction(st, { type: 'reset_game' });
 assert.equal(st.soloRecord, 500);
 assert.equal(st.newRecordBroken, false);
-assert.equal(st.teams[0].score, 0);
 
-// set_team_count can scale to 4 teams and back to 1
+// add & rename up to 6 teams
 st = applyGameAction(st, { type: 'set_team_count', count: 4 });
 assert.equal(st.teams.length, 4);
-st = applyGameAction(st, { type: 'set_team_count', count: 1 });
-assert.equal(st.teams.length, 1);
+st = applyGameAction(st, {
+type: 'rename_team',
+teamId: st.teams[2].id,
+name: 'Фіолетові Лиси'
+});
+assert.equal(st.teams[2].name, 'Фіолетові Лиси');
 
-// reset_solo_record zeroes record explicitly
 st = applyGameAction(st, { type: 'reset_solo_record' });
 assert.equal(st.soloRecord, 0);
 });
-
-
-

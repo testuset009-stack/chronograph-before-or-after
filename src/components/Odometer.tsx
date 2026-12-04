@@ -1,5 +1,5 @@
 // 4-digit mechanical year odometer drum display
-// supports neon electric glow and locked classic drums
+// supports neon, classic, and steampunk riveted drums
 import { useEffect, useRef, useState } from 'react';
 import { ThemeId } from '../game/types';
 import { chronoSound } from '../utils/sound';
@@ -71,6 +71,7 @@ const digits = String(Math.abs(shownYear))
 .padStart(4, '0')
 .split('');
 const isNeon = theme === 'neon';
+const isSteam = theme === 'steampunk';
 
 const borderClass = isNeon
 ? outcome === 'win'
@@ -78,11 +79,17 @@ const borderClass = isNeon
 : outcome === 'loss'
 ? 'border-[#FB7185] bg-[#240615] text-[#FDA4AF] shadow-[0_0_26px_rgba(251,113,133,0.55)]'
 : 'border-[#22D3EE] bg-[#060314] text-[#67E8F9] shadow-[0_0_28px_rgba(34,211,238,0.48)]'
+: isSteam
+? outcome === 'win'
+? 'border-[#2DD4BF] bg-[#0E2420] text-[#99F6E4]'
+: outcome === 'loss'
+? 'border-[#FB7185] bg-[#2A0E12] text-[#FDA4AF]'
+: 'border-[#C87544] bg-[#160D09] text-[#F3E8DC]'
 : outcome === 'win'
 ? 'border-emerald-400 bg-emerald-950/90 text-emerald-200'
 : outcome === 'loss'
 ? 'border-rose-400 bg-rose-950/90 text-rose-200'
-: 'border-[#38BDF8] bg-[#060911] text-[#FDE68A]';
+: 'border-[#38BDF8] bg-[#060911] text-[#E0F2FE]';
 
 return (
 <div
@@ -93,7 +100,11 @@ data-testid="year-odometer"
 {isNeg && (
 <span
 className={`font-mono-num text-5xl font-extrabold ${
-isNeon ? 'text-[#EC4899]' : 'text-[#E6B85C]'
+isNeon
+? 'text-[#EC4899]'
+: isSteam
+? 'text-[#C87544]'
+: 'text-[#38BDF8]'
 }`}
 >
 -
@@ -107,7 +118,11 @@ className={`relative flex h-24 w-20 items-center justify-center overflow-hidden 
 <div
 aria-hidden="true"
 className={`pointer-events-none absolute inset-x-0 top-1/2 h-[2px] ${
-isNeon ? 'bg-[#22D3EE]/30' : 'bg-black/50'
+isNeon
+? 'bg-[#22D3EE]/30'
+: isSteam
+? 'bg-[#C87544]/40'
+: 'bg-black/50'
 }`}
 />
 <span

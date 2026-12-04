@@ -1,5 +1,5 @@
-// smartphone host controller styled after knight tournament
-// crisp dark slate cards 48px+ tactile touch buttons
+// smartphone host controller without boosters
+// selector theme switcher and inline multi-team editor
 import { useMemo, useState } from 'react';
 import {
 ArrowRight,
@@ -9,18 +9,16 @@ Eye,
 Lock,
 Monitor,
 Pause,
+Pencil,
 Play,
 Plus,
 RefreshCw,
 RotateCcw,
 Settings,
 ShieldCheck,
-Snowflake,
-Sparkles,
 Trash2,
 Trophy,
-Upload,
-Zap
+Upload
 } from 'lucide-react';
 import {
 BANK_LADDER,
@@ -60,9 +58,9 @@ embedded = false,
 onBackToTv
 }: HostViewProps) {
 const t = DICT[state.settings.lang];
-const isNeon = state.settings.theme !== 'classic';
 const isSolo = state.teams.length === 1;
 const [tab, setTab] = useState<HostTab>('live');
+const [editingTeams, setEditingTeams] = useState(false);
 
 const [newYear, setNewYear] = useState('');
 const [newTitle, setNewTitle] = useState('');
@@ -109,11 +107,7 @@ return anchor ? anchor.event : null;
 const slotButtons = useMemo(() => {
 const count = state.timeline.length + 1;
 return Array.from({ length: count }, (_, idx) => {
-const b = getSlotBounds(
-state.timeline,
-idx,
-state.marginActive
-);
+const b = getSlotBounds(state.timeline, idx);
 let rangeLabel = '';
 if (b.minYear === null && b.maxYear !== null) {
 rangeLabel = `${t.before} ${b.maxYear}`;
@@ -124,7 +118,7 @@ rangeLabel = `${b.minYear} — ${b.maxYear}`;
 }
 return { idx, rangeLabel };
 });
-}, [state.timeline, state.marginActive, t]);
+}, [state.timeline, t]);
 
 const bulkPreviewCount = useMemo(() => {
 if (!bulkText.trim()) return 0;
@@ -177,7 +171,7 @@ className={`mx-auto flex w-full flex-col pb-10 ${
 embedded ? 'max-w-full' : 'max-w-[540px]'
 }`}
 >
-{/* top network address bar with debug return to tv */}
+{/* top network bar with debug return to tv */}
 <div className="mb-2.5 flex items-center justify-between gap-2 rounded-lg border border-[#1E293B] bg-[#131C2E] px-3 py-2">
 <div className="min-w-0 truncate text-xs text-[#94A3B8]">
 <span>TV URL: </span>
@@ -213,7 +207,7 @@ LANG: {state.settings.lang.toUpperCase()}
 </div>
 </div>
 
-{/* topBar matching knight-tournament host header */}
+{/* topBar host header */}
 <header className="mb-3 rounded-lg border border-[#1E293B] bg-[#131C2E] p-3">
 <div className="flex items-center justify-between gap-2">
 <div className="min-w-0">
@@ -221,13 +215,13 @@ LANG: {state.settings.lang.toUpperCase()}
 {t.hostPanel} · {t.gameTitle}
 </div>
 </div>
-<div className="flex items-center gap-1.5 shrink-0">
+<div className="flex shrink-0 items-center gap-1.5">
 <span
 className={`h-2 w-2 rounded-full ${
-connected ? 'bg-[#34D399]' : 'bg-[#F59E0B]'
+connected ? 'bg-[#34D399]' : 'bg-[#A855F7]'
 }`}
 />
-<span className="rounded-md bg-[#1D4ED8] px-2.5 py-1 font-mono-num text-xs font-extrabold text-white whitespace-nowrap">
+<span className="whitespace-nowrap rounded-md bg-[#1D4ED8] px-2.5 py-1 font-mono-num text-xs font-extrabold text-white">
 {t.round.toUpperCase()} {state.round}
 </span>
 </div>
@@ -275,7 +269,7 @@ tab === 'setup'
 {/* tab 1: live remote controls */}
 {tab === 'live' && (
 <div className="flex flex-col gap-3">
-{/* statusCard modeled directly on knight-tournament */}
+{/* statusCard */}
 <section className="rounded-[10px] border border-[#1E293B] bg-[#131C2E] p-3">
 <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#94A3B8]">
 <span>
@@ -286,7 +280,7 @@ tab === 'setup'
 {t.roundBank}:{' '}
 <b
 data-testid="host-round-bank"
-className="font-mono-num text-[#E6B85C]"
+className="font-mono-num text-[#38BDF8]"
 >
 {state.roundBank}
 </b>
@@ -294,7 +288,9 @@ className="font-mono-num text-[#E6B85C]"
 <span>
 {t.timer}:{' '}
 <b className="font-mono-num text-[#F8FAFC]">
-{state.timerFrozen ? '❄' : `${state.timer}s`}
+{state.settings.timerDuration > 0
+? `${state.timer}s`
+: '∞'}
 </b>
 </span>
 </div>
@@ -324,7 +320,7 @@ state.settings.lang
 </div>
 <div
 data-testid="host-real-year"
-className="shrink-0 rounded-md bg-[#E6B85C] px-2.5 py-1 font-mono-num text-xl font-black text-[#090D16]"
+className="shrink-0 rounded-md bg-[#7C3AED] px-2.5 py-1 font-mono-num text-xl font-black text-white"
 >
 {state.currentCard.year}
 </div>
@@ -343,7 +339,7 @@ state.currentCard,
 state.settings.lang
 ) && (
 <p className="mt-2 border-t border-[#1E293B] pt-2 text-xs leading-relaxed text-[#CBD5E1]">
-<b className="text-[#E6B85C]">{t.hostFact}: </b>
+<b className="text-[#C4B5FD]">{t.hostFact}: </b>
 {getCardFact(
 state.currentCard,
 state.settings.lang
@@ -353,12 +349,12 @@ state.settings.lang
 </>
 ) : (
 <div className="text-sm font-bold text-[#94A3B8]">
-{t.waitingForHost}
+{t.readyToStart}
 </div>
 )}
 </div>
 
-{/* statusSubRow: tv sound, quick theme toggle and pause */}
+{/* statusSubRow: tv sound, theme selector, and pause */}
 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
 <div className="flex flex-wrap items-center gap-2">
 <button
@@ -376,26 +372,22 @@ className="min-h-[38px] rounded-md border border-[#334155] bg-[#1E293B] px-3 tex
 : t.tvSoundOn}
 </button>
 
-<button
-type="button"
-data-testid="host-theme-quick-toggle"
-onClick={() =>
+<select
+aria-label={t.themeTitle}
+data-testid="host-theme-select"
+value={state.settings.theme}
+onChange={(e) =>
 sendAction({
 type: 'update_settings',
-patch: {
-theme: isNeon ? 'classic' : 'neon'
-}
+patch: { theme: e.target.value as ThemeId }
 })
 }
-className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-md border px-3 text-xs font-extrabold ${
-isNeon
-? 'border-[#EC4899]/70 bg-[#250D3E] text-[#F9A8D4]'
-: 'border-[#E6B85C]/60 bg-[#1E293B] text-[#FDE68A]'
-}`}
+className="min-h-[38px] rounded-md border border-[#A855F7]/60 bg-[#1B1230] px-2.5 text-xs font-extrabold text-[#F1F5F9]"
 >
-<Sparkles className="h-3.5 w-3.5" />
-{isNeon ? t.themeNeon : t.themeClassic}
-</button>
+<option value="neon">{t.themeNeon}</option>
+<option value="steampunk">{t.themeSteampunk}</option>
+<option value="classic">{t.themeClassic}</option>
+</select>
 </div>
 
 {(state.status === 'PLAYING' ||
@@ -495,25 +487,20 @@ sendAction={sendAction}
 />
 </div>
 
-{/* timer and joker controls grid */}
+{/* simplified timer & swap controls without boosters */}
 {state.status === 'PLAYING' && (
-<section>
-<div className="mb-1.5 px-0.5 text-[12px] font-extrabold tracking-wide text-[#94A3B8]">
-{t.timer.toUpperCase()} & JOKERS
-</div>
-<div className="grid grid-cols-2 gap-2">
+<section className="grid grid-cols-2 gap-2">
 <button
 type="button"
 disabled={
 state.phase !== 'PLACING' ||
-state.timerFrozen ||
 state.settings.timerDuration === 0
 }
 onClick={() => sendAction({ type: 'toggle_timer' })}
 className="flex min-h-[48px] items-center justify-center gap-2 rounded-lg border border-[#334155] bg-[#131C2E] px-3 text-xs font-extrabold text-[#F8FAFC] disabled:opacity-40"
 >
 {state.timerRunning ? (
-<Pause className="h-4 w-4 text-[#E6B85C]" />
+<Pause className="h-4 w-4 text-[#A855F7]" />
 ) : (
 <Play className="h-4 w-4 text-[#34D399]" />
 )}
@@ -529,60 +516,18 @@ className="flex min-h-[48px] items-center justify-center gap-2 rounded-lg border
 <RefreshCw className="h-4 w-4 text-[#38BDF8]" />
 {t.skipCard}
 </button>
-
-<button
-type="button"
-data-testid="joker-margin-btn"
-disabled={
-state.phase !== 'PLACING' ||
-state.marginActive ||
-activeTeam.jokers.margin <= 0
-}
-onClick={() =>
-sendAction({ type: 'use_joker_margin' })
-}
-className={`flex min-h-[50px] items-center justify-center gap-1.5 rounded-lg border-2 px-3 text-xs font-extrabold disabled:opacity-40 ${
-state.marginActive
-? 'border-[#E6B85C] bg-[#451A03] text-[#FDE68A]'
-: 'border-[#334155] bg-[#131C2E] text-[#E6B85C]'
-}`}
->
-<Zap className="h-4 w-4" />
-{t.jokerMargin} ({activeTeam.jokers.margin})
-</button>
-
-<button
-type="button"
-data-testid="joker-freeze-btn"
-disabled={
-state.phase !== 'PLACING' ||
-state.timerFrozen ||
-activeTeam.jokers.freeze <= 0
-}
-onClick={() =>
-sendAction({ type: 'use_joker_freeze' })
-}
-className={`flex min-h-[50px] items-center justify-center gap-1.5 rounded-lg border-2 px-3 text-xs font-extrabold disabled:opacity-40 ${
-state.timerFrozen
-? 'border-[#38BDF8] bg-[#0C2D48] text-[#7DD3FC]'
-: 'border-[#334155] bg-[#131C2E] text-[#38BDF8]'
-}`}
->
-<Snowflake className="h-4 w-4" />
-{t.jokerFreeze} ({activeTeam.jokers.freeze})
-</button>
-</div>
 </section>
 )}
 
-{/* teams and quick score controls */}
+{/* teams, inline editing, and quick score controls */}
 <section className="rounded-[10px] border border-[#1E293B] bg-[#131C2E] p-3">
-<div className="mb-2 flex items-center justify-between text-[12px] font-extrabold tracking-wide text-[#94A3B8]">
+<div className="mb-2 flex items-center justify-between gap-2 text-[12px] font-extrabold tracking-wide text-[#94A3B8]">
 <span>
 {isSolo
 ? t.soloModeTag.toUpperCase()
-: t.teamsTitle.toUpperCase()}
+: `${t.teamsTitle.toUpperCase()} (${state.teams.length}/6)`}
 </span>
+<div className="flex items-center gap-2">
 {isSolo && (
 <span
 data-testid="host-solo-record"
@@ -592,7 +537,112 @@ className="inline-flex items-center gap-1 font-mono-num text-[#F472B6]"
 {t.soloRecordLabel}: {state.soloRecord}
 </span>
 )}
+<button
+type="button"
+data-testid="host-edit-teams-toggle"
+onClick={() => setEditingTeams((v) => !v)}
+className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-extrabold ${
+editingTeams
+? 'border-[#34D399] bg-[#065F46] text-white'
+: 'border-[#334155] bg-[#1E293B] text-[#38BDF8]'
+}`}
+>
+<Pencil className="h-3 w-3" />
+{editingTeams ? t.doneEditing : t.editTeams}
+</button>
 </div>
+</div>
+
+{editingTeams ? (
+<div className="space-y-2.5">
+<div className="grid grid-cols-6 gap-1.5">
+{[1, 2, 3, 4, 5, 6].map((cnt) => (
+<button
+key={cnt}
+type="button"
+data-testid={`host-live-team-count-${cnt}`}
+onClick={() =>
+sendAction({
+type: 'set_team_count',
+count: cnt
+})
+}
+className={`min-h-[38px] rounded-lg border font-mono-num text-xs font-extrabold ${
+state.teams.length === cnt
+? cnt === 1
+? 'border-[#EC4899] bg-[#3B0A45] text-[#F9A8D4]'
+: 'border-[#38BDF8] bg-[#2563EB] text-white'
+: 'border-[#334155] bg-[#090D16] text-[#CBD5E1]'
+}`}
+>
+{cnt === 1 ? '1★' : cnt}
+</button>
+))}
+</div>
+
+{state.teams.map((tm) => (
+<div key={tm.id} className="flex items-center gap-2">
+<span
+className="h-3.5 w-3.5 shrink-0 rounded-sm"
+style={{ backgroundColor: tm.color }}
+/>
+<input
+type="text"
+aria-label={tm.name}
+value={tm.name}
+onChange={(e) =>
+sendAction({
+type: 'rename_team',
+teamId: tm.id,
+name: e.target.value
+})
+}
+className="min-h-[40px] flex-1 rounded-lg border border-[#334155] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+/>
+{state.teams.length > 1 && (
+<button
+type="button"
+aria-label={`Remove ${tm.name}`}
+onClick={() =>
+sendAction({
+type: 'remove_team',
+teamId: tm.id
+})
+}
+className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#334155] text-[#FDA4AF]"
+>
+<Trash2 className="h-4 w-4" />
+</button>
+)}
+</div>
+))}
+
+{state.teams.length < 6 && (
+<div className="flex gap-2">
+<input
+type="text"
+placeholder={t.addTeam}
+value={teamInput}
+onChange={(e) => setTeamInput(e.target.value)}
+className="min-h-[42px] flex-1 rounded-lg border border-[#334155] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+/>
+<button
+type="button"
+onClick={() => {
+sendAction({
+type: 'add_team',
+name: teamInput
+});
+setTeamInput('');
+}}
+className="min-h-[42px] rounded-lg bg-[#059669] px-4 text-white"
+>
+<Plus className="h-4 w-4" />
+</button>
+</div>
+)}
+</div>
+) : (
 <div className="space-y-2">
 {state.teams.map((tm, idx) => {
 const isCurrent = idx === state.activeTeamIdx;
@@ -622,11 +672,11 @@ style={{ backgroundColor: tm.color }}
 <span className="truncate text-sm font-extrabold">
 {tm.name}
 </span>
-<span className="ml-auto font-mono-num text-lg font-black text-[#E6B85C]">
+<span className="ml-auto font-mono-num text-lg font-black text-[#38BDF8]">
 {tm.score}
 </span>
 </button>
-<div className="flex items-center gap-1 shrink-0">
+<div className="flex shrink-0 items-center gap-1">
 <button
 type="button"
 aria-label={`-50 ${tm.name}`}
@@ -660,6 +710,7 @@ className="flex h-10 w-10 items-center justify-center rounded-md border border-[
 );
 })}
 </div>
+)}
 </section>
 </div>
 )}
@@ -819,7 +870,7 @@ className="flex items-center justify-between gap-2 rounded-lg border border-[#1E
 >
 <div className="min-w-0">
 <div className="flex items-center gap-2">
-<span className="font-mono-num text-sm font-extrabold text-[#E6B85C]">
+<span className="font-mono-num text-sm font-extrabold text-[#C4B5FD]">
 {c.year}
 </span>
 <span className="truncate text-sm font-bold">
@@ -853,47 +904,29 @@ className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[#F
 </div>
 )}
 
-{/* tab 3: themes branding teams rules and reset */}
+{/* tab 3: theme selector, branding, teams, rules, reset */}
 {tab === 'setup' && (
 <div className="flex flex-col gap-3">
-{/* visual theme selector */}
-<section className="space-y-2.5 rounded-[10px] border border-[#1E293B] bg-[#131C2E] p-3">
-<div className="flex items-center gap-1.5 text-xs font-extrabold text-[#38BDF8]">
-<Sparkles className="h-3.5 w-3.5" />
+{/* native select theme switcher */}
+<section className="space-y-2 rounded-[10px] border border-[#1E293B] bg-[#131C2E] p-3">
+<label className="block text-xs font-extrabold text-[#38BDF8]">
 {t.themeTitle.toUpperCase()}
-</div>
-<div className="grid grid-cols-2 gap-2">
-{(
-[
-['neon', t.themeNeon],
-['classic', t.themeClassic]
-] as [ThemeId, string][]
-).map(([id, label]) => {
-const active = state.settings.theme === id;
-return (
-<button
-key={id}
-type="button"
-data-testid={`host-theme-${id}`}
-onClick={() =>
+<select
+data-testid="host-setup-theme-select"
+value={state.settings.theme}
+onChange={(e) =>
 sendAction({
 type: 'update_settings',
-patch: { theme: id }
+patch: { theme: e.target.value as ThemeId }
 })
 }
-className={`flex min-h-[50px] flex-col items-center justify-center rounded-lg border-2 px-3 py-2 text-xs font-extrabold transition-all ${
-active
-? id === 'neon'
-? 'border-[#22D3EE] bg-[#1A0B38] text-[#67E8F9] shadow-[0_0_16px_rgba(34,211,238,0.28)]'
-: 'border-[#E6B85C] bg-[#172554] text-[#FDE68A]'
-: 'border-[#334155] bg-[#090D16] text-[#94A3B8]'
-}`}
+className="mt-1.5 min-h-[46px] w-full rounded-lg border border-[#A855F7]/60 bg-[#090D16] px-3 text-sm font-extrabold text-[#F8FAFC]"
 >
-<span>{label}</span>
-</button>
-);
-})}
-</div>
+<option value="neon">{t.themeNeon}</option>
+<option value="steampunk">{t.themeSteampunk}</option>
+<option value="classic">{t.themeClassic}</option>
+</select>
+</label>
 </section>
 
 <section className="space-y-2.5 rounded-[10px] border border-[#1E293B] bg-[#131C2E] p-3">
@@ -1284,7 +1317,7 @@ className="flex min-h-[56px] flex-col items-center justify-center rounded-lg bg-
 type="button"
 data-testid="host-risk-btn"
 onClick={() => sendAction({ type: 'risk_next' })}
-className="flex min-h-[56px] flex-col items-center justify-center rounded-lg bg-[#D97706] px-3 py-2 text-white active:scale-[0.98]"
+className="flex min-h-[56px] flex-col items-center justify-center rounded-lg bg-[#7C3AED] px-3 py-2 text-white active:scale-[0.98]"
 >
 <span className="text-xs font-extrabold">
 {t.riskNext}

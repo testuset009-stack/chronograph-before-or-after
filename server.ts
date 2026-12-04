@@ -9,9 +9,10 @@ import { fileURLToPath } from 'url';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
 applyGameAction,
-createInitialState
+createInitialState,
+TEAM_COLORS
 } from './src/game/engine';
-import { GameAction, GameState } from './src/game/types';
+import { GameAction, GameState, ThemeId } from './src/game/types';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -39,10 +40,33 @@ try {
 if (fs.existsSync(STATE_FILE)) {
 const raw = fs.readFileSync(STATE_FILE, 'utf8');
 const parsed = JSON.parse(raw) as Partial<GameState>;
-if (parsed && Array.isArray(parsed.teams) && parsed.teams.length > 0) {
+if (
+parsed &&
+Array.isArray(parsed.teams) &&
+parsed.teams.length > 0
+) {
+const rawTheme = parsed.settings?.theme;
+const validTheme: ThemeId =
+rawTheme === 'classic' ||
+rawTheme === 'neon' ||
+rawTheme === 'steampunk'
+? rawTheme
+: 'neon';
+
+// assign clean palette colors so legacy saves never collide
+// team 1 is always purple and team 2 is always blue
+const cleanTeams = parsed.teams.map((tm, idx) => ({
+id: tm.id,
+name: tm.name,
+color: TEAM_COLORS[idx % TEAM_COLORS.length],
+score: tm.score || 0,
+bestStreak: tm.bestStreak || 0
+}));
+
 const merged: GameState = {
 ...fresh,
 ...parsed,
+teams: cleanTeams,
 soloRecord:
 typeof parsed.soloRecord === 'number'
 ? parsed.soloRecord
@@ -51,11 +75,7 @@ newRecordBroken: Boolean(parsed.newRecordBroken),
 settings: {
 ...fresh.settings,
 ...(parsed.settings || {}),
-theme:
-parsed.settings?.theme === 'classic' ||
-parsed.settings?.theme === 'neon'
-? parsed.settings.theme
-: 'neon'
+theme: validTheme
 }
 };
 // recover if server stopped mid odometer spin
@@ -183,8 +203,7 @@ const tickInterval = setInterval(() => {
 if (
 gameState.status === 'PLAYING' &&
 gameState.phase === 'PLACING' &&
-gameState.timerRunning &&
-!gameState.timerFrozen
+gameState.timerRunning
 ) {
 dispatchServerAction({ type: 'tick_timer' });
 }

@@ -236,27 +236,6 @@ osc.stop(t + 0.35);
 });
 }
 
-// play crystalline chime when activating joker
-// distinct futuristic shimmer for margin or freeze
-public playJoker(): void {
-const ctx = this.getCtx();
-if (!ctx) return;
-const now = ctx.currentTime;
-[740, 1108.73, 1480].forEach((freq, i) => {
-const osc = ctx.createOscillator();
-const gain = ctx.createGain();
-osc.type = 'sine';
-const t = now + i * 0.05;
-osc.frequency.setValueAtTime(freq, t);
-gain.gain.setValueAtTime(0.12, t);
-gain.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
-osc.connect(gain);
-gain.connect(ctx.destination);
-osc.start(t);
-osc.stop(t + 0.38);
-});
-}
-
 // map server sound cue to synth method
 // skips none and odometer (handled by drum ticks)
 public playCue(cue: SoundCue): void {
@@ -266,7 +245,6 @@ else if (cue === 'win') this.playWin();
 else if (cue === 'jackpot') this.playJackpot();
 else if (cue === 'loss') this.playLoss();
 else if (cue === 'bank') this.playBank();
-else if (cue === 'joker') this.playJoker();
 else if (cue === 'tick') this.playTick();
 else if (cue === 'timeup') this.playTimeUp();
 }

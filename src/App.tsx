@@ -49,6 +49,7 @@ const navigate = useCallback(
 (next: AppRoute) => {
 const suffix = debugBar ? '?debug=1' : '';
 window.history.pushState({}, '', `${next}${suffix}`);
+window.scrollTo(0, 0);
 setRoute(next);
 },
 [debugBar]
@@ -128,7 +129,7 @@ hostIpInfo={hostIpInfo}
 ) : (
 <TvView
 state={state}
-hostIpInfo={hostIpInfo}
+topOffsetPx={debugBar ? 38 : 0}
 onSecretHostOpen={() => navigate('/host')}
 />
 )}

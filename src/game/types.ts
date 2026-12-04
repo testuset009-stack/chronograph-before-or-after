@@ -3,7 +3,7 @@
 
 export type Lang = 'uk' | 'en';
 
-export type ThemeId = 'neon' | 'classic';
+export type ThemeId = 'neon' | 'classic' | 'steampunk';
 
 export type PackId =
 | 'pop_nostalgia'
@@ -32,7 +32,6 @@ export type SoundCue =
 | 'jackpot'
 | 'loss'
 | 'bank'
-| 'joker'
 | 'tick'
 | 'timeup';
 
@@ -60,10 +59,6 @@ name: string;
 color: string;
 score: number;
 bestStreak: number;
-jokers: {
-margin: number;
-freeze: number;
-};
 }
 
 export interface BrandingConfig {
@@ -91,7 +86,6 @@ isCorrect: boolean;
 timedOut?: boolean;
 minYear: number | null;
 maxYear: number | null;
-marginUsed: boolean;
 odometerStartYear: number;
 autoBanked: boolean;
 awardedPoints: number;
@@ -116,8 +110,6 @@ streak: number;
 roundBank: number;
 timer: number;
 timerRunning: boolean;
-timerFrozen: boolean;
-marginActive: boolean;
 usedIds: string[];
 customCards: ChronoEvent[];
 revealResult: RevealResult | null;
@@ -131,8 +123,6 @@ export interface SlotBounds {
 index: number;
 minYear: number | null;
 maxYear: number | null;
-effectiveMin: number | null;
-effectiveMax: number | null;
 }
 
 export type GameAction =
@@ -150,8 +140,6 @@ export type GameAction =
 | { type: 'toggle_timer' }
 | { type: 'tick_timer' }
 | { type: 'reset_timer' }
-| { type: 'use_joker_margin' }
-| { type: 'use_joker_freeze' }
 | { type: 'adjust_score'; teamId: string; delta: number }
 | { type: 'set_active_team'; index: number }
 | { type: 'set_team_count'; count: number }

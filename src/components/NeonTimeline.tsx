@@ -1,7 +1,7 @@
 // animated procedural timeline track for tv broadcast
-// renders glowing neon portals and always-visible slots
+// supports neon, steampunk clockwork, and classic modes
 import { useMemo } from 'react';
-import { getSlotBounds, TIME_MARGIN_YEARS } from '../game/engine';
+import { getSlotBounds } from '../game/engine';
 import { Dict, getCardTitle } from '../game/i18n';
 import { GameState } from '../game/types';
 
@@ -11,7 +11,9 @@ t: Dict;
 }
 
 export function NeonTimeline({ state, t }: NeonTimelineProps) {
-const isNeon = state.settings.theme !== 'classic';
+const theme = state.settings.theme;
+const isNeon = theme === 'neon';
+const isSteam = theme === 'steampunk';
 
 // smooth auto-zoom and camera pan inside 1920px track
 // keeps all cards and slots visible from across room
@@ -58,13 +60,9 @@ state.revealResult
 // makes every insertion slot readable before selection
 const slotLabels = useMemo(() => {
 const total = state.timeline.length + 1;
-const margin =
-state.phase === 'REVEALING' && state.revealResult
-? state.revealResult.marginUsed
-: state.marginActive;
 
 return Array.from({ length: total }, (_, idx) => {
-const b = getSlotBounds(state.timeline, idx, margin);
+const b = getSlotBounds(state.timeline, idx);
 if (b.minYear === null && b.maxYear !== null) {
 return `${t.before} ${b.maxYear}`;
 }
@@ -73,20 +71,14 @@ return `${t.after} ${b.minYear}`;
 }
 return `${b.minYear}–${b.maxYear}`;
 });
-}, [
-state.timeline,
-state.phase,
-state.revealResult,
-state.marginActive,
-t
-]);
+}, [state.timeline, t]);
 
 const showSlots =
 state.phase === 'PLACING' || state.phase === 'REVEALING';
 
 return (
 <div className="relative flex h-[320px] w-full items-center justify-center overflow-hidden">
-{/* multi-layer glowing horizontal timeline rail */}
+{/* theme-specific horizontal timeline rail */}
 {isNeon ? (
 <div
 aria-hidden="true"
@@ -151,10 +143,49 @@ boxShadow: '0 0 20px #EC4899'
 }}
 />
 </div>
+) : isSteam ? (
+<div
+aria-hidden="true"
+className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2"
+>
+{/* riveted copper steam-pipe rail */}
+<div
+className="mx-8 h-[12px] rounded-full border-y border-[#C87544]/80"
+style={{
+background:
+'linear-gradient(180deg, #5C321C 0%, #C87544 45%, #3B1F11 100%)'
+}}
+/>
+{/* oxidized verdigris steam pressure pulse */}
+<div
+className="animate-neon-sweep absolute left-0 top-1/2 h-[5px] w-[200px] -translate-y-1/2 rounded-full"
+style={{
+background:
+'linear-gradient(90deg, rgba(45,212,191,0), #2DD4BF 60%, #F3E8DC 92%, rgba(243,232,220,0))'
+}}
+/>
+{/* copper rail rivets */}
+<svg
+viewBox="0 0 1860 20"
+className="absolute inset-x-8 top-1/2 h-[20px] w-[calc(100%-64px)] -translate-y-1/2 opacity-75"
+preserveAspectRatio="none"
+>
+{Array.from({ length: 38 }, (_, i) => (
+<circle
+key={i}
+cx={24 + i * 48}
+cy={10}
+r={2.5}
+fill="#F3E8DC"
+opacity="0.55"
+/>
+))}
+</svg>
+</div>
 ) : (
 <div
 aria-hidden="true"
-className="pointer-events-none absolute inset-x-10 top-1/2 h-[3px] -translate-y-1/2 bg-gradient-to-r from-transparent via-[#38BDF8]/65 to-transparent"
+className="pointer-events-none absolute inset-x-10 top-1/2 h-[3px] -translate-y-1/2 bg-gradient-to-r from-transparent via-[#38BDF8]/70 to-transparent"
 />
 )}
 
@@ -190,7 +221,6 @@ isSelected
 : 'animate-neon-portal h-[196px] w-[148px] border-[#22D3EE]/80 bg-[#0A0720] text-[#E0F2FE] shadow-[0_0_22px_rgba(34,211,238,0.35)]'
 }`}
 >
-{/* vertical laser beam connecting chosen slot up */}
 {isSelected && (
 <div
 aria-hidden="true"
@@ -248,7 +278,6 @@ isSelected
 {t.slot}
 </span>
 
-{/* glowing orbital ring around slot number */}
 <div className="relative my-2 flex h-[72px] w-[72px] items-center justify-center">
 <svg
 aria-hidden="true"
@@ -280,7 +309,6 @@ textShadow: isSelected
 </span>
 </div>
 
-{/* year corridor label always visible on timeline */}
 <span
 className={`mt-1 text-center font-mono-num font-extrabold leading-tight ${
 isSelected
@@ -290,20 +318,90 @@ isSelected
 >
 {rangeText}
 </span>
-
-{isSelected && state.marginActive && (
-<span className="mt-1 font-mono-num text-[14px] font-black text-[#FDE047]">
-±{TIME_MARGIN_YEARS}
-</span>
+</div>
+) : isSteam ? (
+<div
+data-testid={`tv-slot-${slotIdx + 1}`}
+className={`relative flex shrink-0 flex-col items-center justify-center rounded-[20px] border-3 px-3 py-3 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+isSelected
+? 'animate-slot-pulse h-[234px] w-[220px] border-[#2DD4BF] bg-[#162724] text-[#F3E8DC] shadow-[0_0_30px_rgba(45,212,191,0.45)]'
+: 'h-[192px] w-[148px] border-[#C87544]/85 bg-[#1B100B] text-[#F3E8DC]'
+}`}
+>
+{isSelected && (
+<div
+aria-hidden="true"
+className="animate-neon-beam pointer-events-none absolute -top-[82px] left-1/2 h-[82px] w-[6px] -translate-x-1/2 rounded-full"
+style={{
+background:
+'linear-gradient(180deg, rgba(45,212,191,0) 0%, #2DD4BF 55%, #C87544 100%)'
+}}
+/>
 )}
+
+{/* four copper corner rivets */}
+<span className="absolute left-2.5 top-2.5 h-2 w-2 rounded-full bg-[#C87544]" />
+<span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[#C87544]" />
+<span className="absolute bottom-2.5 left-2.5 h-2 w-2 rounded-full bg-[#C87544]" />
+<span className="absolute bottom-2.5 right-2.5 h-2 w-2 rounded-full bg-[#C87544]" />
+
+<span
+className={`text-[13px] font-extrabold uppercase tracking-[2.5px] ${
+isSelected ? 'text-[#5EEAD4]' : 'text-[#C87544]'
+}`}
+>
+{t.slot}
+</span>
+
+{/* spinning clockwork cogwheel ring around slot numeral */}
+<div className="relative my-2 flex h-[72px] w-[72px] items-center justify-center">
+<svg
+aria-hidden="true"
+viewBox="0 0 80 80"
+className={`absolute inset-0 h-full w-full ${
+isSelected ? 'animate-gear-spin' : 'animate-gear-rev'
+}`}
+>
+<circle
+cx="40"
+cy="40"
+r="32"
+fill="none"
+stroke={isSelected ? '#2DD4BF' : '#C87544'}
+strokeWidth="3.5"
+strokeDasharray="7 5"
+/>
+<circle
+cx="40"
+cy="40"
+r="24"
+fill="none"
+stroke={isSelected ? '#5EEAD4' : '#9A5B36'}
+strokeWidth="1.5"
+/>
+</svg>
+<span className="relative z-10 font-mono-num text-[38px] font-black leading-none text-[#F3E8DC]">
+{slotIdx + 1}
+</span>
+</div>
+
+<span
+className={`mt-1 text-center font-mono-num font-extrabold leading-tight ${
+isSelected
+? 'text-[19px] text-[#99F6E4]'
+: 'text-[15px] text-[#D6C3B3]'
+}`}
+>
+{rangeText}
+</span>
 </div>
 ) : (
 <div
 data-testid={`tv-slot-${slotIdx + 1}`}
 className={`flex shrink-0 flex-col items-center justify-center rounded-2xl border-3 px-2 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
 isSelected
-? 'animate-slot-pulse h-[216px] w-[204px] border-[#E6B85C] bg-[#172554] text-[#FDE68A]'
-: 'h-[178px] w-[124px] border-dashed border-[#38BDF8]/60 bg-[#0F172A] text-[#E2E8F0]'
+? 'animate-slot-pulse h-[216px] w-[204px] border-[#A855F7] bg-[#1E1B4B] text-[#E0F2FE] shadow-[0_0_26px_rgba(168,85,247,0.45)]'
+: 'h-[178px] w-[128px] border-dashed border-[#38BDF8]/65 bg-[#0F172A] text-[#E2E8F0]'
 }`}
 >
 <span className="text-[12px] font-extrabold uppercase tracking-widest text-[#38BDF8]">
@@ -315,7 +413,7 @@ isSelected
 <span
 className={`mt-1 text-center font-mono-num font-bold leading-tight ${
 isSelected
-? 'text-[18px] text-[#FDE68A]'
+? 'text-[18px] text-[#C4B5FD]'
 : 'text-[15px] text-[#94A3B8]'
 }`}
 >
@@ -338,7 +436,6 @@ cardAfter.justPlaced
 : 'border-[#A855F7]/75 bg-[#120A29] shadow-[0_0_24px_rgba(168,85,247,0.28)]'
 }`}
 >
-{/* luminous top neon accent stripe */}
 <div
 aria-hidden="true"
 className="pointer-events-none absolute inset-x-5 top-0 h-[3px] rounded-b-full"
@@ -385,7 +482,6 @@ state.settings.lang
 )}
 </div>
 
-{/* glowing magnetic rail pin dot */}
 <div className="flex items-center justify-between text-[13px] font-bold uppercase tracking-wider text-[#94A3B8]">
 <span className="inline-flex items-center gap-2">
 <span
@@ -407,6 +503,54 @@ boxShadow: cardAfter.isAnchor
 </span>
 </div>
 </article>
+) : isSteam ? (
+<article
+className={`relative flex h-[226px] w-[264px] shrink-0 flex-col justify-between rounded-[20px] border-3 p-5 shadow-2xl transition-all duration-500 ${
+cardAfter.justPlaced
+? cardAfter.placedCorrectly
+? 'animate-neon-land border-[#2DD4BF] bg-[#0F2622]'
+: 'animate-neon-land border-[#FB7185] bg-[#2D1014]'
+: cardAfter.isAnchor
+? 'border-[#C87544] bg-[#21140D]'
+: 'border-[#9A5B36] bg-[#19100B]'
+}`}
+>
+{/* riveted brass plate bolts */}
+<span className="absolute left-2.5 top-2.5 h-2 w-2 rounded-full bg-[#C87544]/80" />
+<span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[#C87544]/80" />
+<span className="absolute bottom-2.5 left-2.5 h-2 w-2 rounded-full bg-[#C87544]/80" />
+<span className="absolute bottom-2.5 right-2.5 h-2 w-2 rounded-full bg-[#C87544]/80" />
+
+<div className="flex items-center justify-between gap-2 pt-1">
+<span
+className={`font-mono-num text-[40px] font-black leading-none ${
+cardAfter.justPlaced
+? cardAfter.placedCorrectly
+? 'text-[#5EEAD4]'
+: 'text-[#FDA4AF]'
+: 'text-[#E0915E]'
+}`}
+>
+{cardAfter.event.year}
+</span>
+{cardAfter.isAnchor && (
+<span className="rounded border border-[#2DD4BF]/60 bg-[#122D28] px-2 py-0.5 text-[12px] font-extrabold uppercase tracking-wider text-[#5EEAD4]">
+{t.anchorTag}
+</span>
+)}
+</div>
+
+<div className="line-clamp-3 text-[20px] font-bold leading-snug text-[#F3E8DC]">
+{getCardTitle(
+cardAfter.event,
+state.settings.lang
+)}
+</div>
+
+<div className="text-[12px] font-bold uppercase tracking-wider text-[#C87544]">
+{cardAfter.event.isCustom ? t.customTag : ''}
+</div>
+</article>
 ) : (
 <article
 className={`flex h-[216px] w-[250px] shrink-0 flex-col justify-between rounded-2xl border-2 p-5 shadow-2xl transition-all duration-500 ${
@@ -420,11 +564,11 @@ cardAfter.justPlaced
 }`}
 >
 <div className="flex items-center justify-between">
-<span className="font-mono-num text-[38px] font-black leading-none text-[#E6B85C]">
+<span className="font-mono-num text-[38px] font-black leading-none text-[#38BDF8]">
 {cardAfter.event.year}
 </span>
 {cardAfter.isAnchor && (
-<span className="text-[13px] font-extrabold uppercase tracking-wider text-[#38BDF8]">
+<span className="text-[13px] font-extrabold uppercase tracking-wider text-[#A855F7]">
 {t.anchorTag}
 </span>
 )}

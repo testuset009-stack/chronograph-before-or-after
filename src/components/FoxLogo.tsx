@@ -1,60 +1,263 @@
-// procedural inline svg brand marks for tv and host
-// avoids external images so mobile safari stays fast
+// animated running purple fox logo from site-fox repo
+// renders inline svg directly so safari mobile never lags
+import { useId } from 'react';
+import { ThemeId } from '../game/types';
 
 export function PurpleFoxMark({
-size = 36
+size = 68
 }: {
 size?: number;
 }) {
+const uid = useId().replace(/:/g, '');
+const furId = `fox-fur-${uid}`;
+const furLightId = `fox-fur-light-${uid}`;
+const tailId = `fox-tail-${uid}`;
+const height = Math.round((size * 160) / 240);
+
 return (
 <svg
 width={size}
-height={size}
-viewBox="0 0 48 48"
+height={height}
+viewBox="0 0 240 160"
 fill="none"
 aria-hidden="true"
-className="shrink-0"
+data-pose="running"
+data-testid="running-fox-logo"
+className="fox shrink-0"
 >
-<polygon
-points="8,6 19,16 11,26"
-fill="#7E22CE"
+<defs>
+<linearGradient
+id={furId}
+x1="0"
+y1="0"
+x2="1"
+y2="1"
+>
+<stop offset="0%" stopColor="#a855f7" />
+<stop offset="55%" stopColor="#7c3aed" />
+<stop offset="100%" stopColor="#4c1d95" />
+</linearGradient>
+<linearGradient
+id={furLightId}
+x1="0"
+y1="0"
+x2="1"
+y2="1"
+>
+<stop offset="0%" stopColor="#c4b5fd" />
+<stop offset="100%" stopColor="#8b5cf6" />
+</linearGradient>
+<linearGradient
+id={tailId}
+x1="0"
+y1="1"
+x2="1"
+y2="0"
+>
+<stop offset="0%" stopColor="#4c1d95" />
+<stop offset="55%" stopColor="#3b82f6" />
+<stop offset="100%" stopColor="#f5f3ff" />
+</linearGradient>
+</defs>
+
+<g className="fox-rig">
+{/* sweeping tail with pale white tip */}
+<g className="fox-part fox-tail">
+<path
+d="M74,78 C42,82 8,70 2,42 C0,20 14,4 34,4 C40,4 44,8 44,16 C44,26 36,32 28,42 C20,52 28,64 46,70 C56,74 64,78 74,78 Z"
+fill={`url(#${tailId})`}
 />
-<polygon
-points="40,6 29,16 37,26"
-fill="#9333EA"
+<path
+d="M34,4 C40,4 44,8 44,16 C44,26 36,32 28,42 C20,34 18,20 22,10 C24,6 28,4 34,4 Z"
+fill="#f5f3ff"
+opacity="0.92"
 />
-<polygon
-points="11,26 19,16 24,22 29,16 37,26 24,42"
-fill="#A855F7"
+</g>
+
+{/* back legs with white fox socks */}
+<g className="fox-part fox-leg-bl">
+<rect
+x="80"
+y="100"
+width="14"
+height="30"
+rx="6"
+fill="#5b21b6"
 />
-<polygon
-points="16,27 24,42 32,27 24,31"
-fill="#F8F6F0"
+<rect
+x="82"
+y="123"
+width="10"
+height="19"
+rx="5"
+fill="#f5f3ff"
 />
-<polygon
-points="21,37 24,42 27,37"
-fill="#18181B"
+<ellipse cx="87" cy="144" rx="6" ry="3.6" fill="#f5f3ff" />
+</g>
+<g className="fox-part fox-leg-br">
+<rect
+x="100"
+y="102"
+width="14"
+height="30"
+rx="6"
+fill="#4c1d95"
 />
-<polygon
-points="16,23 20,25 17,26"
-fill="#E6B85C"
+<rect
+x="102"
+y="125"
+width="10"
+height="19"
+rx="5"
+fill="#f5f3ff"
 />
-<polygon
-points="32,23 28,25 31,26"
-fill="#E6B85C"
+<ellipse cx="107" cy="146" rx="6" ry="3.6" fill="#f5f3ff" />
+</g>
+
+{/* fox body and white belly */}
+<path
+className="fox-part fox-body"
+d="M66,74 C64,58 82,48 108,48 C138,48 158,54 168,70 C176,82 174,98 158,104 L82,104 C68,102 60,90 66,74 Z"
+fill={`url(#${furId})`}
 />
+<ellipse
+className="fox-part fox-belly"
+cx="112"
+cy="98"
+rx="34"
+ry="13"
+fill="#f5f3ff"
+opacity="0.9"
+/>
+
+{/* front legs */}
+<g className="fox-part fox-leg-fl">
+<rect
+x="134"
+y="102"
+width="14"
+height="30"
+rx="6"
+fill="#5b21b6"
+/>
+<rect
+x="136"
+y="125"
+width="10"
+height="19"
+rx="5"
+fill="#f5f3ff"
+/>
+<ellipse cx="141" cy="146" rx="6" ry="3.6" fill="#f5f3ff" />
+</g>
+<g className="fox-part fox-leg-fr">
+<rect
+x="154"
+y="100"
+width="14"
+height="30"
+rx="6"
+fill="#4c1d95"
+/>
+<rect
+x="156"
+y="123"
+width="10"
+height="19"
+rx="5"
+fill="#f5f3ff"
+/>
+<ellipse cx="161" cy="144" rx="6" ry="3.6" fill="#f5f3ff" />
+</g>
+
+{/* head with cyan inner ears and pale muzzle */}
+<g className="fox-part fox-head">
+<g className="fox-ear-left-group">
+<path
+className="fox-ear fox-ear-left"
+d="M172,36 L160,6 L190,32 Z"
+fill="#4c1d95"
+/>
+<path
+className="fox-ear-inner fox-ear-left-inner"
+d="M172,30 L165,14 L182,28 Z"
+fill="#22d3ee"
+/>
+</g>
+<g className="fox-ear-right-group">
+<path
+className="fox-ear fox-ear-right"
+d="M198,32 L212,4 L182,30 Z"
+fill="#7c3aed"
+/>
+<path
+className="fox-ear-inner fox-ear-right-inner"
+d="M197,26 L207,10 L188,26 Z"
+fill="#22d3ee"
+/>
+</g>
+<ellipse
+cx="186"
+cy="50"
+rx="30"
+ry="26"
+fill={`url(#${furLightId})`}
+/>
+<path
+d="M206,33 Q222,34 233,39 Q238,42 233,46 Q222,54 206,59 Q200,46 206,33 Z"
+fill={`url(#${furLightId})`}
+/>
+<path
+d="M208,46 Q222,45 231,47 Q234,49 230,52 Q220,58 208,58 Q205,52 208,46 Z"
+fill="#f5f3ff"
+opacity="0.95"
+/>
+<circle
+className="fox-eye"
+cx="196"
+cy="44"
+r="4"
+fill="#0b0712"
+/>
+<circle cx="233" cy="43" r="2.6" fill="#0b0712" />
+<path
+className="fox-eye-closed"
+d="M188,44 q8,6 16,0"
+stroke="#0b0712"
+strokeWidth="2.2"
+fill="none"
+strokeLinecap="round"
+/>
+</g>
+</g>
 </svg>
 );
 }
 
-// horological dial emblem for title lobby screen
-// uses pure geometric vector strokes in brass gold
+// chronometer dial emblem for title lobby screen
+// adapts cleanly to neon, classic, and steampunk themes
 export function ChronoDialEmblem({
-size = 196
+size = 196,
+theme = 'neon'
 }: {
 size?: number;
+theme?: ThemeId;
 }) {
 const ticks = Array.from({ length: 24 }, (_, i) => i);
+const primary =
+theme === 'steampunk'
+? '#C87544'
+: theme === 'classic'
+? '#38BDF8'
+: '#22D3EE';
+const secondary =
+theme === 'steampunk'
+? '#2DD4BF'
+: theme === 'classic'
+? '#A855F7'
+: '#EC4899';
+const handLight =
+theme === 'steampunk' ? '#F3E8DC' : '#F8FAFC';
 
 return (
 <svg
@@ -69,26 +272,26 @@ className="shrink-0"
 cx="110"
 cy="110"
 r="102"
-stroke="#E6B85C"
-strokeOpacity="0.28"
-strokeWidth="1.5"
+stroke={primary}
+strokeOpacity="0.32"
+strokeWidth="1.8"
 />
 <circle
 cx="110"
 cy="110"
 r="86"
-stroke="#E6B85C"
-strokeOpacity="0.65"
-strokeWidth="2"
-strokeDasharray="6 4"
+stroke={primary}
+strokeOpacity="0.78"
+strokeWidth="2.2"
+strokeDasharray={theme === 'steampunk' ? '10 6' : '6 4'}
 />
 <circle
 cx="110"
 cy="110"
 r="64"
-stroke="#A855F7"
-strokeOpacity="0.45"
-strokeWidth="1.5"
+stroke={secondary}
+strokeOpacity="0.58"
+strokeWidth="1.8"
 />
 {ticks.map((i) => {
 const ang = (i * 15 * Math.PI) / 180;
@@ -106,9 +309,9 @@ x1={x1}
 y1={y1}
 x2={x2}
 y2={y2}
-stroke={major ? '#E6B85C' : '#94A3B8'}
-strokeOpacity={major ? 0.9 : 0.4}
-strokeWidth={major ? 2.5 : 1.2}
+stroke={major ? primary : '#94A3B8'}
+strokeOpacity={major ? 0.95 : 0.4}
+strokeWidth={major ? 2.6 : 1.2}
 strokeLinecap="round"
 />
 );
@@ -118,8 +321,8 @@ x1="110"
 y1="110"
 x2="110"
 y2="54"
-stroke="#E6B85C"
-strokeWidth="3"
+stroke={primary}
+strokeWidth="3.2"
 strokeLinecap="round"
 />
 <line
@@ -127,11 +330,11 @@ x1="110"
 y1="110"
 x2="152"
 y2="128"
-stroke="#F8F6F0"
-strokeWidth="2.5"
+stroke={handLight}
+strokeWidth="2.6"
 strokeLinecap="round"
 />
-<circle cx="110" cy="110" r="7" fill="#E6B85C" />
+<circle cx="110" cy="110" r="7" fill={primary} />
 <circle cx="110" cy="110" r="3" fill="#08090E" />
 </svg>
 );

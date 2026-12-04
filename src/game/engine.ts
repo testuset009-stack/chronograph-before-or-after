@@ -14,19 +14,20 @@ TimelineCard
 // index matches consecutive correct count
 export const BANK_LADDER = [0, 100, 250, 500, 1000, 2000];
 export const MAX_CHAIN = 5;
-export const TIME_MARGIN_YEARS = 3;
 
-const TEAM_COLORS = [
-'#E6B85C',
+// purple and blue first, zero yellow colors
+// supports up to 6 distinct teams
+export const TEAM_COLORS = [
 '#A855F7',
 '#38BDF8',
-'#FB7185',
 '#34D399',
-'#F97316'
+'#FB7185',
+'#818CF8',
+'#2DD4BF'
 ];
 
 // build starting game state for new show
-// uses two default teams and uk language
+// uses purple and blue default teams and neon theme
 export function createInitialState(): GameState {
 return {
 version: 1,
@@ -40,16 +41,14 @@ id: 't1',
 name: 'Команда Альфа',
 color: TEAM_COLORS[0],
 score: 0,
-bestStreak: 0,
-jokers: { margin: 2, freeze: 2 }
+bestStreak: 0
 },
 {
 id: 't2',
 name: 'Команда Омега',
 color: TEAM_COLORS[1],
 score: 0,
-bestStreak: 0,
-jokers: { margin: 2, freeze: 2 }
+bestStreak: 0
 }
 ],
 activeTeamIdx: 0,
@@ -63,8 +62,6 @@ streak: 0,
 roundBank: 0,
 timer: 25,
 timerRunning: false,
-timerFrozen: false,
-marginActive: false,
 usedIds: [],
 customCards: [],
 revealResult: null,
@@ -89,11 +86,10 @@ soundSeq: 0
 }
 
 // calculate year bounds for each slot on axis
-// includes optional +-3 year margin joker
+// reads immediate left and right timeline neighbors
 export function getSlotBounds(
 timeline: TimelineCard[],
-slotIndex: number,
-marginActive: boolean
+slotIndex: number
 ): SlotBounds {
 const left =
 slotIndex > 0 ? timeline[slotIndex - 1] : null;
@@ -103,18 +99,11 @@ slotIndex < timeline.length
 : null;
 const minYear = left ? left.event.year : null;
 const maxYear = right ? right.event.year : null;
-const pad = marginActive ? TIME_MARGIN_YEARS : 0;
-const effectiveMin =
-minYear !== null ? minYear - pad : null;
-const effectiveMax =
-maxYear !== null ? maxYear + pad : null;
 
 return {
 index: slotIndex,
 minYear,
-maxYear,
-effectiveMin,
-effectiveMax
+maxYear
 };
 }
 
@@ -123,24 +112,19 @@ effectiveMax
 export function evaluateSlotGuess(
 timeline: TimelineCard[],
 slotIndex: number,
-eventYear: number,
-marginActive: boolean
+eventYear: number
 ): {
 isCorrect: boolean;
 bounds: SlotBounds;
 trueSlot: number;
 } {
-const bounds = getSlotBounds(
-timeline,
-slotIndex,
-marginActive
-);
+const bounds = getSlotBounds(timeline, slotIndex);
 const meetsMin =
-bounds.effectiveMin === null ||
-eventYear >= bounds.effectiveMin;
+bounds.minYear === null ||
+eventYear >= bounds.minYear;
 const meetsMax =
-bounds.effectiveMax === null ||
-eventYear <= bounds.effectiveMax;
+bounds.maxYear === null ||
+eventYear <= bounds.maxYear;
 const isCorrect = meetsMin && meetsMax;
 const trueSlot = findChronologicalSlot(
 timeline,
@@ -324,7 +308,7 @@ return out;
 }
 
 // bump sound counter to trigger tv audio
-// ensures same cue plays on repeat events
+// makes same cue play cleanly on repeat events
 function withSound(
 state: GameState,
 cue: GameState['soundCue']
@@ -362,7 +346,7 @@ newRecordBroken: state.newRecordBroken
 }
 
 // prepare fresh turn for active team
-// keeps or resets timeline based on setting
+// anchors each turn on previous resolved answer
 function startTeamTurn(
 state: GameState,
 rng: () => number
@@ -423,8 +407,6 @@ streak: 0,
 roundBank: 0,
 timer: state.settings.timerDuration,
 timerRunning: state.settings.timerDuration > 0,
-timerFrozen: false,
-marginActive: false,
 usedIds: nextDraw.usedIds,
 revealResult: null
 };
@@ -486,8 +468,7 @@ if (action.type === 'start_game') {
 const resetTeams = base.teams.map((t) => ({
 ...t,
 score: 0,
-bestStreak: 0,
-jokers: { margin: 2, freeze: 2 }
+bestStreak: 0
 }));
 const ready: GameState = {
 ...base,
@@ -519,7 +500,6 @@ return {
 status: 'PLAYING',
 timerRunning:
 base.phase === 'PLACING' &&
-!base.timerFrozen &&
 base.settings.timerDuration > 0 &&
 base.timer > 0
 };
@@ -546,8 +526,7 @@ newRecordBroken: false,
 teams: base.teams.map((t) => ({
 ...t,
 score: 0,
-bestStreak: 0,
-jokers: { margin: 2, freeze: 2 }
+bestStreak: 0
 })),
 customCards: base.customCards,
 branding: base.branding,
@@ -588,8 +567,7 @@ return prev;
 const evalRes = evaluateSlotGuess(
 base.timeline,
 base.selectedSlot,
-base.currentCard.year,
-base.marginActive
+base.currentCard.year
 );
 const nextStreak = evalRes.isCorrect
 ? Math.min(MAX_CHAIN, base.streak + 1)
@@ -612,7 +590,6 @@ trueSlot: evalRes.trueSlot,
 isCorrect: evalRes.isCorrect,
 minYear: evalRes.bounds.minYear,
 maxYear: evalRes.bounds.maxYear,
-marginUsed: base.marginActive,
 odometerStartYear: pickOdometerStartYear(
 base.currentCard.year
 ),
@@ -675,8 +652,7 @@ teams,
 soloRecord: rec.soloRecord,
 newRecordBroken: rec.newRecordBroken,
 streak: nextStreak,
-roundBank: res.autoBanked ? 0 : nextBank,
-marginActive: false
+roundBank: res.autoBanked ? 0 : nextBank
 },
 res.autoBanked ? 'jackpot' : 'win'
 );
@@ -689,8 +665,7 @@ phase: 'RESULT_LOSS',
 timeline: nextTimeline,
 lastResolvedCard: res.card,
 streak: 0,
-roundBank: 0,
-marginActive: false
+roundBank: 0
 },
 'loss'
 );
@@ -740,8 +715,6 @@ usedIds: nextDraw.usedIds,
 selectedSlot: null,
 timer: base.settings.timerDuration,
 timerRunning: base.settings.timerDuration > 0,
-timerFrozen: false,
-marginActive: false,
 revealResult: null
 },
 'start'
@@ -754,7 +727,7 @@ return advanceToNextTeam(base, rng);
 }
 
 if (action.type === 'toggle_timer') {
-if (base.phase !== 'PLACING' || base.timerFrozen) {
+if (base.phase !== 'PLACING') {
 return prev;
 }
 return {
@@ -767,8 +740,7 @@ if (action.type === 'reset_timer') {
 return {
 ...base,
 timer: base.settings.timerDuration,
-timerRunning: base.settings.timerDuration > 0,
-timerFrozen: false
+timerRunning: base.settings.timerDuration > 0
 };
 }
 
@@ -776,8 +748,7 @@ if (action.type === 'tick_timer') {
 if (
 base.status !== 'PLAYING' ||
 base.phase !== 'PLACING' ||
-!base.timerRunning ||
-base.timerFrozen
+!base.timerRunning
 ) {
 return prev;
 }
@@ -825,7 +796,6 @@ timeline: nextTimeline,
 lastResolvedCard: base.currentCard,
 streak: 0,
 roundBank: 0,
-marginActive: false,
 revealResult: {
 card: base.currentCard,
 chosenSlot: -1,
@@ -834,7 +804,6 @@ isCorrect: false,
 timedOut: true,
 minYear: null,
 maxYear: null,
-marginUsed: false,
 odometerStartYear: base.currentCard.year,
 autoBanked: false,
 awardedPoints: 0,
@@ -852,69 +821,6 @@ return withSound(
 timer: nextVal
 },
 cue
-);
-}
-
-if (action.type === 'use_joker_margin') {
-if (
-base.status !== 'PLAYING' ||
-base.phase !== 'PLACING' ||
-base.marginActive
-) {
-return prev;
-}
-const team = base.teams[base.activeTeamIdx];
-if (!team || team.jokers.margin <= 0) return prev;
-const teams = base.teams.map((t, i) =>
-i === base.activeTeamIdx
-? {
-...t,
-jokers: {
-...t.jokers,
-margin: t.jokers.margin - 1
-}
-}
-: t
-);
-return withSound(
-{
-...base,
-teams,
-marginActive: true
-},
-'joker'
-);
-}
-
-if (action.type === 'use_joker_freeze') {
-if (
-base.status !== 'PLAYING' ||
-base.phase !== 'PLACING' ||
-base.timerFrozen
-) {
-return prev;
-}
-const team = base.teams[base.activeTeamIdx];
-if (!team || team.jokers.freeze <= 0) return prev;
-const teams = base.teams.map((t, i) =>
-i === base.activeTeamIdx
-? {
-...t,
-jokers: {
-...t.jokers,
-freeze: t.jokers.freeze - 1
-}
-}
-: t
-);
-return withSound(
-{
-...base,
-teams,
-timerFrozen: true,
-timerRunning: false
-},
-'joker'
 );
 }
 
@@ -978,8 +884,7 @@ id: `t-${Date.now()}-${idx}`,
 name: names[idx] || `Team ${idx + 1}`,
 color: TEAM_COLORS[idx % TEAM_COLORS.length],
 score: 0,
-bestStreak: 0,
-jokers: { margin: 2, freeze: 2 }
+bestStreak: 0
 });
 }
 }
@@ -1015,8 +920,7 @@ id: `t-${Date.now()}-${idx}`,
 name: clean,
 color: TEAM_COLORS[idx % TEAM_COLORS.length],
 score: 0,
-bestStreak: 0,
-jokers: { margin: 2, freeze: 2 }
+bestStreak: 0
 };
 return {
 ...base,
@@ -1135,8 +1039,7 @@ currentCard: nextDraw.card,
 usedIds: nextDraw.usedIds,
 selectedSlot: null,
 timer: base.settings.timerDuration,
-timerRunning: base.settings.timerDuration > 0,
-timerFrozen: false
+timerRunning: base.settings.timerDuration > 0
 };
 }
 

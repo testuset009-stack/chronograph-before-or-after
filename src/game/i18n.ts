@@ -23,8 +23,6 @@ before: string;
 after: string;
 slot: string;
 targetCorridor: string;
-marginActiveLabel: string;
-frozenLabel: string;
 checkYear: string;
 bankSafe: string;
 riskNext: string;
@@ -39,8 +37,6 @@ hostOnly: string;
 realYear: string;
 hostFact: string;
 selectSlotHint: string;
-jokerMargin: string;
-jokerFreeze: string;
 timer: string;
 startTimer: string;
 pauseTimer: string;
@@ -72,6 +68,8 @@ taglineLabel: string;
 showFoxLabel: string;
 teamsTitle: string;
 addTeam: string;
+editTeams: string;
+doneEditing: string;
 rulesTitle: string;
 timerSeconds: string;
 timelineMode: string;
@@ -84,8 +82,6 @@ activeTurn: string;
 winner: string;
 bestStreak: string;
 pts: string;
-connectHost: string;
-controlsHint: string;
 soundOn: string;
 soundOff: string;
 customTag: string;
@@ -99,7 +95,7 @@ enableSound: string;
 soundReady: string;
 fullscreen: string;
 exitFullscreen: string;
-waitingForHost: string;
+readyToStart: string;
 earlyAnswerHint: string;
 pauseShow: string;
 referencePoint: string;
@@ -113,6 +109,7 @@ statusOver: string;
 themeTitle: string;
 themeNeon: string;
 themeClassic: string;
+themeSteampunk: string;
 soloModeTag: string;
 soloRecordLabel: string;
 newRecordBanner: string;
@@ -144,8 +141,6 @@ before: 'До',
 after: 'Після',
 slot: 'Слот',
 targetCorridor: 'Цільовий коридор',
-marginActiveLabel: 'Джокер ±3 роки активний',
-frozenLabel: 'ЧАС ЗАМОРОЖЕНО',
 checkYear: 'Перевірити рік',
 bankSafe: 'Забрати в сейф',
 riskNext: 'Ризикнути далі',
@@ -160,8 +155,6 @@ hostOnly: 'Тільки для ведучого',
 realYear: 'Точний рік',
 hostFact: 'Цікавий факт у мікрофон',
 selectSlotHint: 'Оберіть слот, який назвала команда',
-jokerMargin: 'Похибка ±3 р.',
-jokerFreeze: 'Заморозка',
 timer: 'Таймер',
 startTimer: 'Старт',
 pauseTimer: 'Пауза',
@@ -190,9 +183,11 @@ noCustomCards: 'Поки немає власних подій. Додайте п
 brandingTitle: 'Брендинг та локація',
 brandNameLabel: 'Назва студії / закладу',
 taglineLabel: 'Підзаголовок на ТВ',
-showFoxLabel: 'Емблема Purple Fox Studio',
+showFoxLabel: 'Анімована лисичка Purple Fox',
 teamsTitle: 'Команди',
 addTeam: 'Додати команду',
+editTeams: 'Редагувати',
+doneEditing: 'Готово',
 rulesTitle: 'Правила гри',
 timerSeconds: 'Таймер на хід (сек)',
 timelineMode: 'Режим стрічки часу',
@@ -205,8 +200,6 @@ activeTurn: 'Зараз ходить',
 winner: 'Переможець',
 bestStreak: 'Найкраща серія',
 pts: 'очок',
-connectHost: 'Пульт ведучого на смартфоні',
-controlsHint: 'Enter / Пробіл — Старт · Esc — Пауза · M — Звук',
 soundOn: 'Звук увімкнено',
 soundOff: 'Звук вимкнено',
 customTag: 'Власна подія',
@@ -220,7 +213,7 @@ enableSound: 'Увімкнути звук',
 soundReady: 'Звук активовано',
 fullscreen: 'На весь екран',
 exitFullscreen: 'Вийти з повного екрана',
-waitingForHost: 'Керування грою — з пульта ведучого',
+readyToStart: 'Шоу готове до старту',
 earlyAnswerHint: 'Можна відповідати достроково до завершення таймера',
 pauseShow: 'Пауза шоу',
 referencePoint: 'Точка відліку',
@@ -234,13 +227,14 @@ statusOver: 'ФІНАЛ',
 themeTitle: 'Тема оформлення ТВ',
 themeNeon: 'Неоновий Хронограф',
 themeClassic: 'Класика ТВ',
+themeSteampunk: 'Стімпанк',
 soloModeTag: 'Соло проти рекорду',
 soloRecordLabel: 'Рекорд',
 newRecordBanner: 'Новий рекорд!',
 nextRound: 'Наступний раунд',
 resetRecord: 'Скинути рекорд',
 backToTvDebug: 'На екран ТВ',
-teamsModeHint: '1 команда — гра на рекорд · 2–6 — по черзі'
+teamsModeHint: '1 команда — рекорд · 2–6 — по черзі'
 },
 en: {
 gameTitle: 'Chronograph',
@@ -263,8 +257,6 @@ before: 'Before',
 after: 'After',
 slot: 'Slot',
 targetCorridor: 'Target Corridor',
-marginActiveLabel: '±3 Years Margin Active',
-frozenLabel: 'TIMER FROZEN',
 checkYear: 'Reveal Year',
 bankSafe: 'Bank to Safe',
 riskNext: 'Risk Next Card',
@@ -279,8 +271,6 @@ hostOnly: 'Host Only',
 realYear: 'Exact Year',
 hostFact: 'Fun fact for the mic',
 selectSlotHint: 'Tap the slot called by the team',
-jokerMargin: '±3 Yr Margin',
-jokerFreeze: 'Freeze Timer',
 timer: 'Timer',
 startTimer: 'Start',
 pauseTimer: 'Pause',
@@ -309,9 +299,11 @@ noCustomCards: 'No custom events yet. Add your first one above!',
 brandingTitle: 'Branding & Venue',
 brandNameLabel: 'Studio / Venue Name',
 taglineLabel: 'TV Subtitle',
-showFoxLabel: 'Purple Fox Studio Emblem',
+showFoxLabel: 'Animated Purple Fox Logo',
 teamsTitle: 'Teams',
 addTeam: 'Add Team',
+editTeams: 'Edit',
+doneEditing: 'Done',
 rulesTitle: 'Show Rules',
 timerSeconds: 'Turn Timer (sec)',
 timelineMode: 'Timeline Mode',
@@ -324,8 +316,6 @@ activeTurn: 'Active Team',
 winner: 'Champion',
 bestStreak: 'Best Streak',
 pts: 'pts',
-connectHost: 'Smartphone Host Remote',
-controlsHint: 'Enter / Space — Start · Esc — Pause · M — Mute',
 soundOn: 'Sound On',
 soundOff: 'Sound Muted',
 customTag: 'Personal Event',
@@ -339,7 +329,7 @@ enableSound: 'Enable Sound',
 soundReady: 'Sound Active',
 fullscreen: 'Fullscreen',
 exitFullscreen: 'Exit Fullscreen',
-waitingForHost: 'Game is controlled from Host Phone',
+readyToStart: 'Show is ready to begin',
 earlyAnswerHint: 'Team ready early? Pick a slot and reveal anytime',
 pauseShow: 'Pause Show',
 referencePoint: 'Reference Point',
@@ -353,13 +343,14 @@ statusOver: 'FINALE',
 themeTitle: 'TV Visual Theme',
 themeNeon: 'Neon Chronograph',
 themeClassic: 'Classic TV',
+themeSteampunk: 'Steampunk',
 soloModeTag: 'Solo vs Record',
 soloRecordLabel: 'Best Record',
 newRecordBanner: 'New Record!',
 nextRound: 'Next Round',
 resetRecord: 'Clear Record',
 backToTvDebug: 'Back to TV',
-teamsModeHint: '1 team — beat the record · 2–6 — turn by turn'
+teamsModeHint: '1 team — record · 2–6 — turn by turn'
 }
 };
 

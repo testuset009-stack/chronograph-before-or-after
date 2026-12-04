@@ -1,5 +1,5 @@
 // procedural html5 canvas2d backdrop and vfx engine
-// caches static radial gradients offscreen for 60fps on tv
+// supports neon, classic, and steampunk themes at 30fps
 import { useEffect, useRef } from 'react';
 import { ThemeId } from '../game/types';
 
@@ -29,32 +29,83 @@ color: string;
 interface ChronoCanvasProps {
 burstSeq: number;
 burstKind: 'none' | 'win' | 'jackpot' | 'loss';
-frozen: boolean;
 theme: ThemeId;
 }
 
 const POOL_SIZE = 160;
 const WAVE_POOL_SIZE = 8;
-const AMBIENT_COUNT = 44;
+const AMBIENT_COUNT = 42;
+
+// draw mechanical cogwheel with beveled teeth
+// pure canvas geometry for steampunk theme
+function drawGear(
+ctx: CanvasRenderingContext2D,
+x: number,
+y: number,
+outerR: number,
+teeth: number,
+rot: number,
+stroke: string,
+fill: string
+): void {
+const innerR = outerR * 0.84;
+const hubR = outerR * 0.32;
+ctx.save();
+ctx.translate(x, y);
+ctx.rotate(rot);
+
+ctx.beginPath();
+for (let i = 0; i < teeth; i++) {
+const a0 = (i / teeth) * Math.PI * 2;
+const a1 = ((i + 0.35) / teeth) * Math.PI * 2;
+const a2 = ((i + 0.5) / teeth) * Math.PI * 2;
+const a3 = ((i + 0.85) / teeth) * Math.PI * 2;
+if (i === 0) {
+ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+} else {
+ctx.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+}
+ctx.lineTo(Math.cos(a1) * outerR, Math.sin(a1) * outerR);
+ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+ctx.lineTo(Math.cos(a3) * innerR, Math.sin(a3) * innerR);
+}
+ctx.closePath();
+ctx.fillStyle = fill;
+ctx.fill();
+ctx.strokeStyle = stroke;
+ctx.lineWidth = 2;
+ctx.stroke();
+
+// gear spokes and hollow hub
+ctx.beginPath();
+ctx.arc(0, 0, hubR, 0, Math.PI * 2);
+ctx.stroke();
+
+for (let s = 0; s < 6; s++) {
+const sa = (s * Math.PI * 2) / 6;
+ctx.beginPath();
+ctx.moveTo(Math.cos(sa) * hubR, Math.sin(sa) * hubR);
+ctx.lineTo(
+Math.cos(sa) * (innerR * 0.86),
+Math.sin(sa) * (innerR * 0.86)
+);
+ctx.stroke();
+}
+
+ctx.restore();
+}
 
 export function ChronoCanvas({
 burstSeq,
 burstKind,
-frozen,
 theme
 }: ChronoCanvasProps) {
 const canvasRef = useRef<HTMLCanvasElement | null>(null);
-const frozenRef = useRef(frozen);
 const themeRef = useRef<ThemeId>(theme);
 const dirtyBgRef = useRef(true);
 const burstFnRef = useRef<
 ((kind: 'win' | 'jackpot' | 'loss') => void) | null
 >(null);
-
-useEffect(() => {
-frozenRef.current = frozen;
-dirtyBgRef.current = true;
-}, [frozen]);
 
 useEffect(() => {
 themeRef.current = theme;
@@ -80,7 +131,7 @@ const ctx = canvas.getContext('2d', { alpha: false });
 if (!ctx) return;
 
 // offscreen buffer caches heavy radial backdrop
-// saves smart tv cpu from redoing 3 gradients at 60hz
+// keeps smart tv cpu fast across all 3 themes
 const bgCanvas = document.createElement('canvas');
 const bgCtx = bgCanvas.getContext('2d', { alpha: false });
 
@@ -91,10 +142,9 @@ function rebuildBackdrop(): void {
 if (!bgCtx) return;
 bgCanvas.width = Math.max(1, Math.floor(width));
 bgCanvas.height = Math.max(1, Math.floor(height));
-const isNeon = themeRef.current === 'neon';
-const isFrozen = frozenRef.current;
+const cur = themeRef.current;
 
-if (!isNeon) {
+if (cur === 'classic') {
 const grad = bgCtx.createRadialGradient(
 width * 0.5,
 height * 0.42,
@@ -103,14 +153,72 @@ width * 0.5,
 height * 0.5,
 Math.max(width, height) * 0.78
 );
-grad.addColorStop(0, isFrozen ? '#0E1C2E' : '#131626');
-grad.addColorStop(1, '#08090E');
+grad.addColorStop(0, '#131A2E');
+grad.addColorStop(1, '#080B14');
 bgCtx.fillStyle = grad;
 bgCtx.fillRect(0, 0, width, height);
 dirtyBgRef.current = false;
 return;
 }
 
+if (cur === 'steampunk') {
+// deep mahogany iron foundry backdrop with copper glow
+const grad = bgCtx.createRadialGradient(
+width * 0.5,
+height * 0.42,
+50,
+width * 0.5,
+height * 0.52,
+Math.max(width, height) * 0.8
+);
+grad.addColorStop(0, '#261710');
+grad.addColorStop(0.55, '#160D09');
+grad.addColorStop(1, '#0A0604');
+bgCtx.fillStyle = grad;
+bgCtx.fillRect(0, 0, width, height);
+
+// warm burnished copper and oxidized verdigris side washes
+const copperWash = bgCtx.createRadialGradient(
+width * 0.16,
+height * 0.72,
+10,
+width * 0.16,
+height * 0.72,
+width * 0.38
+);
+copperWash.addColorStop(0, 'rgba(200, 117, 68, 0.16)');
+copperWash.addColorStop(1, 'rgba(200, 117, 68, 0)');
+bgCtx.fillStyle = copperWash;
+bgCtx.fillRect(0, 0, width, height);
+
+const tealWash = bgCtx.createRadialGradient(
+width * 0.84,
+height * 0.28,
+10,
+width * 0.84,
+height * 0.28,
+width * 0.34
+);
+tealWash.addColorStop(0, 'rgba(45, 212, 191, 0.1)');
+tealWash.addColorStop(1, 'rgba(45, 212, 191, 0)');
+bgCtx.fillStyle = tealWash;
+bgCtx.fillRect(0, 0, width, height);
+
+// subtle riveted blueprint horizontal lines
+bgCtx.strokeStyle = 'rgba(200, 117, 68, 0.06)';
+bgCtx.lineWidth = 1;
+for (let y = 90; y < height; y += 90) {
+bgCtx.beginPath();
+bgCtx.moveTo(0, y);
+bgCtx.lineTo(width, y);
+bgCtx.stroke();
+}
+
+dirtyBgRef.current = false;
+return;
+}
+
+// neon synthwave cyber-indigo backdrop
 const bg = bgCtx.createRadialGradient(
 width * 0.5,
 height * 0.42,
@@ -119,13 +227,12 @@ width * 0.5,
 height * 0.52,
 Math.max(width, height) * 0.82
 );
-bg.addColorStop(0, isFrozen ? '#082038' : '#180B3B');
-bg.addColorStop(0.55, isFrozen ? '#051226' : '#0A051D');
+bg.addColorStop(0, '#180B3B');
+bg.addColorStop(0.55, '#0A051D');
 bg.addColorStop(1, '#04020B');
 bgCtx.fillStyle = bg;
 bgCtx.fillRect(0, 0, width, height);
 
-// soft left cyan and right magenta stage washes
 const leftGlow = bgCtx.createRadialGradient(
 width * 0.14,
 height * 0.72,
@@ -152,12 +259,9 @@ rightGlow.addColorStop(1, 'rgba(236, 72, 153, 0)');
 bgCtx.fillStyle = rightGlow;
 bgCtx.fillRect(0, 0, width, height);
 
-// static vanishing perspective floor spokes
 const horizonY = height * 0.64;
 const vanishX = width * 0.5;
-bgCtx.strokeStyle = isFrozen
-? 'rgba(34, 211, 238, 0.08)'
-: 'rgba(34, 211, 238, 0.09)';
+bgCtx.strokeStyle = 'rgba(34, 211, 238, 0.09)';
 bgCtx.lineWidth = 1;
 for (let k = -9; k <= 9; k++) {
 bgCtx.beginPath();
@@ -171,8 +275,6 @@ dirtyBgRef.current = false;
 
 function resize(): void {
 if (!canvas || !ctx) return;
-// cap internal canvas at 1x design pixels for smart tv speed
-// 1920x1080 logical stage already renders ultra-sharp at dpr 1
 width = canvas.clientWidth || 1920;
 height = canvas.clientHeight || 1080;
 canvas.width = Math.max(1, Math.floor(width));
@@ -185,7 +287,7 @@ resize();
 const ro = new ResizeObserver(resize);
 ro.observe(canvas);
 
-// pre-allocate ambient motes and burst ring buffer
+// pre-allocate ambient motes / steam wisps
 // zero garbage collection inside frame loop
 const ambients = Array.from(
 { length: AMBIENT_COUNT },
@@ -193,8 +295,10 @@ const ambients = Array.from(
 x: ((i * 79) % 100) / 100,
 y: ((i * 43) % 100) / 100,
 vx: 0.012 + (i % 5) * 0.005,
+vy: -(0.018 + (i % 4) * 0.006),
 r: 1.2 + (i % 3) * 0.9,
-alpha: 0.18 + (i % 4) * 0.09,
+steamR: 16 + (i % 5) * 10,
+alpha: 0.16 + (i % 4) * 0.08,
 hueIdx: i % 3
 })
 );
@@ -250,31 +354,39 @@ w.color = color;
 }
 
 function spawnBurst(kind: 'win' | 'jackpot' | 'loss'): void {
-const isNeon = themeRef.current === 'neon';
+const cur = themeRef.current;
 const cx = width * 0.5;
 const cy = height * 0.44;
 const count =
 kind === 'jackpot' ? 96 : kind === 'win' ? 60 : 44;
 
-const palette = isNeon
+const palette =
+cur === 'steampunk'
 ? kind === 'loss'
-? ['#FB7185', '#F43F5E', '#EC4899', '#FDE047']
-: ['#22D3EE', '#EC4899', '#34D399', '#A855F7']
+? ['#FB7185', '#C87544', '#E11D48']
+: ['#C87544', '#2DD4BF', '#F3E8DC', '#34D399']
+: cur === 'classic'
+? kind === 'loss'
+? ['#FB7185', '#F43F5E', '#FDA4AF']
+: ['#38BDF8', '#A855F7', '#34D399', '#E0F2FE']
 : kind === 'loss'
-? ['#EF4444', '#F97316', '#FCA5A5']
-: ['#E6B85C', '#10B981', '#FDE68A', '#34D399'];
+? ['#FB7185', '#F43F5E', '#EC4899']
+: ['#22D3EE', '#EC4899', '#34D399', '#A855F7'];
 
-if (isNeon) {
 const waveColor =
 kind === 'loss'
 ? '#FB7185'
+: cur === 'steampunk'
+? '#C87544'
+: cur === 'classic'
+? '#38BDF8'
 : kind === 'jackpot'
 ? '#EC4899'
 : '#22D3EE';
-spawnWave(cx, cy, Math.max(width, height) * 0.52, waveColor, 0.82);
+
+spawnWave(cx, cy, Math.max(width, height) * 0.5, waveColor, 0.8);
 if (kind !== 'loss') {
-spawnWave(cx, cy, Math.max(width, height) * 0.34, '#34D399', 0.62);
-}
+spawnWave(cx, cy, Math.max(width, height) * 0.32, '#34D399', 0.6);
 }
 
 for (let i = 0; i < count; i++) {
@@ -302,16 +414,15 @@ let lastTime = performance.now();
 let elapsed = 0;
 let angle = 0;
 const neonMotes = ['#22D3EE', '#EC4899', '#A855F7'];
+const classicMotes = ['#38BDF8', '#A855F7', '#94A3B8'];
 
 function frame(now: number): void {
-// throttle to ~30fps when no burst is active to stay light
 const rawDt = (now - lastTime) / 1000;
 if (rawDt < 0.028) {
 rafId = requestAnimationFrame(frame);
 return;
 }
 lastTime = now;
-// clamp delta time so tab switch never jumps physics
 const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
 if (!ctx) return;
 
@@ -319,27 +430,22 @@ if (dirtyBgRef.current) {
 rebuildBackdrop();
 }
 
-const speedScale = frozenRef.current ? 0.12 : 1;
-elapsed += dt * speedScale;
-angle += dt * 0.09 * speedScale;
+elapsed += dt;
+angle += dt * 0.09;
 
 // blit cached radial backdrop in one fast draw
 ctx.drawImage(bgCanvas, 0, 0);
 
-const isNeon = themeRef.current === 'neon';
-const isFrozen = frozenRef.current;
+const cur = themeRef.current;
 const cx = width * 0.5;
 const cy = height * 0.46;
 const baseR = Math.min(width, height) * 0.42;
 
-if (isNeon) {
-// scrolling horizontal synth floor lines
+if (cur === 'neon') {
 const horizonY = height * 0.64;
 const gridRows = 7;
 const scroll = (elapsed * 0.45) % 1;
-ctx.strokeStyle = isFrozen
-? 'rgba(56, 189, 248, 0.16)'
-: 'rgba(168, 85, 247, 0.18)';
+ctx.strokeStyle = 'rgba(168, 85, 247, 0.18)';
 ctx.lineWidth = 1;
 for (let r = 0; r < gridRows; r++) {
 const norm = (r + scroll) / gridRows;
@@ -353,13 +459,10 @@ ctx.stroke();
 }
 ctx.globalAlpha = 1;
 
-// outer cyan rotating chronometer ring
 ctx.save();
 ctx.translate(cx, cy);
 ctx.rotate(angle * 1.15);
-ctx.strokeStyle = isFrozen
-? 'rgba(125, 211, 252, 0.2)'
-: 'rgba(34, 211, 238, 0.2)';
+ctx.strokeStyle = 'rgba(34, 211, 238, 0.2)';
 ctx.lineWidth = 1.6;
 ctx.beginPath();
 ctx.arc(0, 0, baseR, 0, Math.PI * 2);
@@ -374,13 +477,10 @@ ctx.stroke();
 }
 ctx.restore();
 
-// inner magenta reverse-spinning ring
 ctx.save();
 ctx.translate(cx, cy);
 ctx.rotate(-angle * 1.65);
-ctx.strokeStyle = isFrozen
-? 'rgba(56, 189, 248, 0.18)'
-: 'rgba(236, 72, 153, 0.2)';
+ctx.strokeStyle = 'rgba(236, 72, 153, 0.2)';
 ctx.lineWidth = 1.5;
 ctx.setLineDash([12, 16]);
 ctx.beginPath();
@@ -389,7 +489,6 @@ ctx.stroke();
 ctx.setLineDash([]);
 ctx.restore();
 
-// dual plasma sine energy wave along timeline track
 const axisY = height * 0.735;
 for (let band = 0; band < 2; band++) {
 ctx.beginPath();
@@ -411,20 +510,78 @@ else ctx.lineTo(x, y);
 }
 ctx.stroke();
 }
+} else if (cur === 'steampunk') {
+// interlocking clockwork copper gears turning on stage sides
+drawGear(
+ctx,
+width * 0.08,
+height * 0.84,
+175,
+18,
+angle * 1.1,
+'rgba(200, 117, 68, 0.26)',
+'rgba(40, 22, 14, 0.45)'
+);
+drawGear(
+ctx,
+width * 0.19,
+height * 0.94,
+105,
+12,
+-angle * 1.65,
+'rgba(45, 212, 191, 0.2)',
+'rgba(24, 16, 12, 0.4)'
+);
+drawGear(
+ctx,
+width * 0.92,
+height * 0.24,
+165,
+16,
+-angle * 0.95,
+'rgba(200, 117, 68, 0.24)',
+'rgba(40, 22, 14, 0.42)'
+);
+drawGear(
+ctx,
+width * 0.83,
+height * 0.14,
+96,
+12,
+angle * 1.5,
+'rgba(154, 91, 54, 0.24)',
+'rgba(28, 16, 10, 0.38)'
+);
+
+// central faint brass-copper compass ring
+ctx.save();
+ctx.translate(cx, height * 0.48);
+ctx.rotate(angle * 0.6);
+ctx.strokeStyle = 'rgba(200, 117, 68, 0.16)';
+ctx.lineWidth = 2;
+ctx.beginPath();
+ctx.arc(0, 0, baseR, 0, Math.PI * 2);
+ctx.stroke();
+ctx.setLineDash([8, 12]);
+ctx.strokeStyle = 'rgba(45, 212, 191, 0.14)';
+ctx.beginPath();
+ctx.arc(0, 0, baseR * 0.82, 0, Math.PI * 2);
+ctx.stroke();
+ctx.setLineDash([]);
+ctx.restore();
 } else {
-// classic subtle rotating astrolabe rings
+// classic subtle rotating blue-silver astrolabe rings
 ctx.save();
 ctx.translate(cx, height * 0.48);
 ctx.rotate(angle);
-ctx.strokeStyle = isFrozen
-? 'rgba(56, 189, 248, 0.09)'
-: 'rgba(230, 184, 92, 0.08)';
+ctx.strokeStyle = 'rgba(56, 189, 248, 0.11)';
 ctx.lineWidth = 1.25;
 ctx.beginPath();
 ctx.arc(0, 0, baseR, 0, Math.PI * 2);
 ctx.stroke();
 
 ctx.setLineDash([4, 14]);
+ctx.strokeStyle = 'rgba(168, 85, 247, 0.1)';
 ctx.beginPath();
 ctx.arc(0, 0, baseR * 0.78, 0, Math.PI * 2);
 ctx.stroke();
@@ -441,24 +598,47 @@ ctx.stroke();
 ctx.restore();
 }
 
-// drift ambient time dust particles horizontally
+// drift ambient motes or rising steampunk steam wisps
 for (let i = 0; i < ambients.length; i++) {
 const m = ambients[i];
-m.x += m.vx * dt * speedScale;
+if (cur === 'steampunk') {
+m.y += m.vy * dt;
+m.x += Math.sin(elapsed + i) * 0.002 * dt;
+if (m.y < -0.08) {
+m.y = 1.06;
+m.x = ((i * 79) % 100) / 100;
+}
+if (i % 2 === 0) {
+// soft rising steam puff
+ctx.globalAlpha = 0.045;
+ctx.fillStyle = '#F3E8DC';
+ctx.beginPath();
+ctx.arc(m.x * width, m.y * height, m.steamR, 0, Math.PI * 2);
+ctx.fill();
+} else {
+// warm floating copper ember spark
+ctx.globalAlpha = m.alpha;
+ctx.fillStyle = i % 3 === 0 ? '#2DD4BF' : '#C87544';
+ctx.beginPath();
+ctx.arc(m.x * width, m.y * height, m.r * 1.1, 0, Math.PI * 2);
+ctx.fill();
+}
+} else {
+m.x += m.vx * dt;
 if (m.x > 1.04) m.x = -0.04;
-ctx.globalAlpha = isNeon ? m.alpha * 1.15 : m.alpha;
-ctx.fillStyle = isFrozen
-? '#7DD3FC'
-: isNeon
+ctx.globalAlpha = cur === 'neon' ? m.alpha * 1.15 : m.alpha;
+ctx.fillStyle =
+cur === 'neon'
 ? neonMotes[m.hueIdx]
-: '#E6B85C';
+: classicMotes[m.hueIdx];
 ctx.beginPath();
 ctx.arc(m.x * width, m.y * height, m.r, 0, Math.PI * 2);
 ctx.fill();
 }
+}
 ctx.globalAlpha = 1;
 
-// render expanding neon shockwave rings on reveal
+// render expanding shockwave rings on reveal
 for (let i = 0; i < WAVE_POOL_SIZE; i++) {
 const w = waves[i];
 if (!w.active) continue;
